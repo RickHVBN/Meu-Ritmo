@@ -69,3 +69,7 @@ A assinatura que atualiza o app já instalado não fica neste repositório.
 O APK sai em `app/build/outputs/apk/release/`.
 
 A interface está em `app/src/main/assets/www/index.html`.
+
+## Licença
+
+Este projeto está licenciado sob a [GNU General Public License v3.0](LICENSE).
