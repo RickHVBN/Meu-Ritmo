@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Meu Ritmo</string>
+    <string name="widget_atividade">Atividade diária</string>
+    <string name="widget_1">1×1 · anéis do dia</string>
+    <string name="widget_2">2×1 · anéis e números</string>
+    <string name="widget_passos">passos</string>
+    <string name="widget_min">min</string>
+    <string name="widget_kcal">kcal</string>
+</resources>
