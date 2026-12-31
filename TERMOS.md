@@ -20,18 +20,18 @@ O que o Meu Ritmo guarda fica no aparelho. A leitura, por enquanto, se limita à
 
 Se algum dia isso mudar, eu informo.
 
-## Propriedade e direitos autorais
+## Licença, autoria e nome
 
-O app, o nome Meu Ritmo, o código, a interface, os textos, os ícones e o restante do projeto são de minha propriedade.
+O código, a interface, os textos, os ícones e o restante do projeto permanecem sob os direitos autorais do autor.
 
-Você pode usar o app no seu celular. Você não pode, sem a minha autorização:
+Este projeto está licenciado sob a [GNU General Public License v3.0](LICENSE). Essa licença permite usar, estudar, copiar, modificar e redistribuir o app, o APK, o código e os demais arquivos, desde que se cumpram as condições dela. Entre essas condições estão manter os avisos de direitos autorais, entregar uma cópia da licença e marcar as versões modificadas como alteradas.
 
-- copiar o app, o código ou a interface e apresentar como seus
-- redistribuir o APK, o código ou os arquivos como se fossem um produto seu
-- usar o nome Meu Ritmo, a identidade visual ou trechos do projeto em outro produto
+Quem redistribui o trabalho informa a origem e mantém a autoria original visível. Apresentar o app, o código ou os arquivos como criação própria fica de fora dessa permissão.
 
-Olhar o repositório não transfere esses direitos.
+O nome Meu Ritmo e a identidade visual identificam este projeto e continuam com o autor. A GPL-3.0 cobre o software e os arquivos do repositório. A cópia idêntica do app pode manter o nome Meu Ritmo. Uma versão modificada, distribuída por outra pessoa, usa outro nome e informa de onde veio o trabalho original.
+
+Estes termos acompanham a licença. Se algum trecho daqui divergir do arquivo [LICENSE](LICENSE), vale a GPL-3.0.
 
 ## O que eu posso mudar
 
-Posso corrigir o app, mudar a versão e atualizar estes termos. A data no topo é a versão que vale. Se a regra sobre dados deixar de ser "tudo fica no aparelho e eu não fico com nada", eu aviso.
+Posso corrigir o app, mudar a versão e atualizar estes termos. A data no topo é a versão que vale. Se a regra sobre dados deixar de ser "tudo fica no aparelho e eu não fico com nada", eu aviso. Uma atualização destes termos mantém as liberdades já concedidas pela GPL-3.0 sobre uma versão já distribuída sob essa licença.
