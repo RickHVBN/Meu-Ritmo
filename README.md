@@ -1,21 +1,23 @@
 # Meu Ritmo
 
-Projeto Android do Meu Ritmo (`com.meuritmo.app`), versão 0.1.105.10.
+Projeto Android `com.meuritmo.app`, versão de partida 0.1.105.10 (versionCode 1105010).
 
-Este repositório tem o código nativo: atividade, notificações, Now Bar da água e widget de atividade diária da tela de bloqueio.
+Para gerar um APK que atualize o app já instalado, a assinatura tem de ser a mesma. A chave não fica neste repositório. Ela vai no zip separado `Meu-Ritmo-chave.zip`.
 
-Não inclui, de propósito:
+## Para compilar
 
-- o APK
-- os arquivos HTML, inclusive a interface em `app/src/main/assets/www/index.html`
-
-Para o app abrir a interface, coloque esse HTML de volta nesse caminho antes de gerar o APK.
-
-## Compilar
-
-- compileSdk / targetSdk 35
-- minSdk 26
 - JDK 17
+- Android SDK 35
 - Android Gradle Plugin 8.7.3
+- Gradle 8.11.1 (já há `gradlew`)
 
-O `release` usa a assinatura debug do computador, para instalar uma versão por cima da outra.
+Na pasta do projeto:
+
+1. Copie `keystore.properties.example` para `keystore.properties`.
+2. Deixe o `debug.keystore` na pasta pai do projeto, ou mude `storeFile` para o caminho real.
+3. Suba `versionCode` e `versionName` antes de instalar por cima.
+4. Rode `./gradlew assembleRelease`.
+
+O APK sai em `app/build/outputs/apk/release/`.
+
+A interface está em `app/src/main/assets/www/index.html`.

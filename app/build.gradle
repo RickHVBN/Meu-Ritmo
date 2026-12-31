@@ -3,6 +3,12 @@ plugins {
     id 'org.jetbrains.kotlin.android' version '2.0.21'
 }
 
+def keystorePropertiesFile = rootProject.file("keystore.properties")
+def keystoreProperties = new Properties()
+if (keystorePropertiesFile.exists()) {
+    keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
+}
+
 android {
     namespace 'com.meuritmo.app'
     compileSdk 35
@@ -15,10 +21,24 @@ android {
         versionName '0.1.105.10'
     }
 
+    signingConfigs {
+        meuritmo {
+            if (keystorePropertiesFile.exists()) {
+                storeFile rootProject.file(keystoreProperties['storeFile'])
+                storePassword keystoreProperties['storePassword']
+                keyAlias keystoreProperties['keyAlias']
+                keyPassword keystoreProperties['keyPassword']
+            }
+        }
+    }
+
     buildTypes {
         release {
             minifyEnabled false
-            signingConfig signingConfigs.debug
+            if (!keystorePropertiesFile.exists()) {
+                throw new GradleException("Falta keystore.properties. Copie keystore.properties.example e aponte storeFile para o debug.keystore.")
+            }
+            signingConfig signingConfigs.meuritmo
         }
     }
 
