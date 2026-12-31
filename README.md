@@ -50,6 +50,8 @@ Cada pessoa usa o app do jeito que quiser, desde que não viole a propriedade e 
 - [Privacidade](PRIVACIDADE.md)
 - [Termos de uso](TERMOS.md)
 
+Link da nossa comunidade no Telegram: https://t.me/+i6vsd1YOv3w3MWI5
+
 ## Para compilar
 
 - JDK 17
