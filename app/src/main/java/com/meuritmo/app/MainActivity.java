@@ -81,6 +81,7 @@ public class MainActivity extends ComponentActivity {
         web.addJavascriptInterface(new Saude(), "AndroidSaude");
         web.addJavascriptInterface(new Notif(), "AndroidNotif");
         web.addJavascriptInterface(new Widget(), "AndroidWidget");
+        web.addJavascriptInterface(new App(), "AndroidApp");
         web.setSaveEnabled(false);
         saude = new SaudeConnect(this);
         saude.definirAndamento(msg -> {
@@ -150,7 +151,7 @@ public class MainActivity extends ComponentActivity {
         Lembretes.canais(this);
         Lembretes.aplicar(this);
         pedirPermissoes();
-        String url = "https://appassets.androidplatform.net/assets/www/index.html?v=1105010";
+        String url = "https://appassets.androidplatform.net/assets/www/index.html?v=1105020";
         if (savedInstanceState == null) url += "&abre=1";
         web.loadUrl(url);
     }
@@ -281,6 +282,12 @@ public class MainActivity extends ComponentActivity {
         return n;
     }
 
+    private final class App {
+        @JavascriptInterface public void fechar() {
+            runOnUiThread(() -> finishAndRemoveTask());
+        }
+    }
+
     private final class Saude {
         @JavascriptInterface public String estado() {
             try { return saude.estadoBloqueante(); }
@@ -319,6 +326,7 @@ public class MainActivity extends ComponentActivity {
                     if (o.has(k)) e.putBoolean(k, o.optBoolean(k));
                 for (String k : new String[]{"inicio", "fim", "horaAtencao"})
                     if (o.has(k)) e.putInt(k, o.optInt(k));
+                if (o.has("horarios")) e.putString("horarios", o.optString("horarios", "{}"));
                 e.apply();
                 Lembretes.aplicar(MainActivity.this);
             } catch (Exception ignored) {}

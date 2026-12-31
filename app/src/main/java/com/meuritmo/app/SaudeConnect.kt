@@ -157,24 +157,33 @@ class SaudeConnect(private val context: Context) {
             if (!granted.contains(HealthPermission.getReadPermission(tipo))) return
             var cursor = inicio
             while (cursor.isBefore(limite)) {
-                val proximo = cursor.plus(180, ChronoUnit.DAYS)
-                val fimFatia = if (proximo.isAfter(limite)) limite else proximo
-                if (!fimFatia.isAfter(cursor)) break
+                val proximo = cursor.plus(90, ChronoUnit.DAYS)
+                var fimFatia = if (proximo.isAfter(limite)) limite else proximo
+                // Garante start < end
+                if (!fimFatia.isAfter(cursor)) {
+                    fimFatia = cursor.plusSeconds(1)
+                    if (!fimFatia.isBefore(limite)) break
+                }
                 val filtro = TimeRangeFilter.between(cursor, fimFatia)
                 avisar("Lendo $nome de ${cursor.atZone(zona).year}…")
                 var token: String? = null
                 do {
-                    val resp = client.readRecords(
-                        ReadRecordsRequest(recordType = tipo, timeRangeFilter = filtro, pageSize = 1000, pageToken = token)
-                    )
-                    resp.records.forEach { r ->
-                        val marca = quando(r)
-                        if (!marca.isBefore(cursor) && marca.isBefore(fimFatia)) {
-                            regs++
-                            bloco(r)
+                    try {
+                        val resp = client.readRecords(
+                            ReadRecordsRequest(recordType = tipo, timeRangeFilter = filtro, pageSize = 500, pageToken = token)
+                        )
+                        resp.records.forEach { r ->
+                            val marca = quando(r)
+                            if (!marca.isBefore(cursor) && marca.isBefore(fimFatia)) {
+                                regs++
+                                bloco(r)
+                            }
                         }
+                        token = resp.pageToken
+                    } catch (e: Exception) {
+                        // Ignora fatia com problema e segue
+                        break
                     }
-                    token = resp.pageToken
                 } while (token != null)
                 cursor = fimFatia
             }
