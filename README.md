@@ -1,8 +1,20 @@
 # Meu Ritmo
 
-O Meu Ritmo (`com.meuritmo.app`) é um app pessoal de saúde para Android. Ele mostra, neste celular, o ritmo do dia: passos, movimento, calorias, sono, coração, peso, altura, oxigênio, água e os lembretes que a própria pessoa configurou.
+O Meu Ritmo (`com.meuritmo.app`) é um app pessoal de saúde para Android, feito no Brasil. Ele mostra, neste celular, o ritmo do dia: passos, movimento, calorias, sono, coração, peso, altura, oxigênio, água e os lembretes que a própria pessoa configurou.
 
 A versão de partida deste repositório é 0.1.105.10 (versionCode 1105010).
+
+## Autoria
+
+O Meu Ritmo foi escrito do zero por [Tech Central](https://www.threads.com/@techcentral.br), com apoio de ferramentas de inteligência artificial (Grok Build, Claude e outras IAs) durante o desenvolvimento.
+
+A autoria principal e a responsabilidade pelo app são de Tech Central (@techcentral.br).
+
+## Comunidade
+
+Grupo no Telegram: https://t.me/+i6vsd1YOv3w3MWI5
+
+Perfil no Threads: https://www.threads.com/@techcentral.br
 
 ## O que ele faz
 
@@ -45,12 +57,10 @@ O que já estava na Conexão Saúde continua lá, porque esses registros pertenc
 
 Se algum dia o app passar a sair do aparelho, guardar dado em outro lugar ou enviar algo para mim, eu aviso antes.
 
-Cada pessoa usa o app do jeito que quiser, desde que não viole a propriedade e os direitos autorais descritos nos termos.
+Cada pessoa usa o app do jeito que quiser. O código e os arquivos do projeto seguem a [GNU General Public License v3.0](LICENSE) e os [Termos de uso](TERMOS.md).
 
 - [Privacidade](PRIVACIDADE.md)
 - [Termos de uso](TERMOS.md)
-
-Link da nossa comunidade no Telegram: https://t.me/+i6vsd1YOv3w3MWI5
 
 ## Para compilar
 
@@ -69,3 +79,7 @@ A assinatura que atualiza o app já instalado não fica neste repositório.
 O APK sai em `app/build/outputs/apk/release/`.
 
 A interface está em `app/src/main/assets/www/index.html`.
+
+## Licença
+
+Este projeto está licenciado sob a [GNU General Public License v3.0](LICENSE).
