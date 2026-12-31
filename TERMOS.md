@@ -8,7 +8,7 @@ O Meu Ritmo é um app pessoal de saúde para o seu celular. Você o usa por sua 
 
 Cada pessoa usa o app do jeito que quiser.
 
-Isso inclui anotar, ler a Conexão Saúde se conceder as permissões, configurar lembretes e apagar o app quando quiser. Apagar o app apaga o que ele salvou naquele aparelho.
+Isso inclui anotar, ler a Conexão Saúde se conceder as permissões, configurar lembretes e apagar o app quando quiser. Apagar o app apaga o que está nele no aparelho; o backup automático do Android pode enviar uma cópia dos dados para a conta Google da própria pessoa que usa o app, como explica a [Privacidade](PRIVACIDADE.md).
 
 O app não é um serviço médico. Ele não diagnostica, não trata e não substitui um profissional de saúde.
 
@@ -16,22 +16,18 @@ O app não é um serviço médico. Ele não diagnostica, não trata e não subst
 
 Eu não quero nenhum dado seu. Eu não tenho. Eu não coleto e não salvo, por nenhum meio, dados de quem usa o app.
 
-O que o Meu Ritmo guarda fica no aparelho. A leitura, por enquanto, se limita às permissões concedidas e à Conexão Saúde, como está em [Privacidade](PRIVACIDADE.md).
+O que o Meu Ritmo guarda fica no aparelho. O app lê o que as permissões concedidas, a Conexão Saúde e os arquivos importados pela pessoa trazem, como está em [Privacidade](PRIVACIDADE.md).
 
 Se algum dia isso mudar, eu informo.
 
-## Licença, autoria e nome
+## Propriedade e direitos autorais
 
-O código, a interface, os textos, os ícones e o restante do projeto permanecem sob os direitos autorais do autor.
+O código é distribuído sob a GPL 3 (ver o arquivo LICENSE). Você pode usar, copiar, modificar e redistribuir o código nas condições dessa licença, mantendo os créditos.
 
-Este projeto está licenciado sob a [GNU General Public License v3.0](LICENSE). Essa licença permite usar, estudar, copiar, modificar e redistribuir o app, o APK, o código e os demais arquivos, desde que se cumpram as condições dela. Entre essas condições estão manter os avisos de direitos autorais, entregar uma cópia da licença e marcar as versões modificadas como alteradas.
+O nome Meu Ritmo, o ícone, o personagem Broto e os textos fazem parte da identidade deste projeto e não podem ser usados para identificar outro produto sem minha autorização, na extensão permitida por lei.
 
-Quem redistribui o trabalho informa a origem e mantém a autoria original visível. Apresentar o app, o código ou os arquivos como criação própria fica de fora dessa permissão.
-
-O nome Meu Ritmo e a identidade visual identificam este projeto e continuam com o autor. A GPL-3.0 cobre o software e os arquivos do repositório. A cópia idêntica do app pode manter o nome Meu Ritmo. Uma versão modificada, distribuída por outra pessoa, usa outro nome e informa de onde veio o trabalho original.
-
-Estes termos acompanham a licença. Se algum trecho daqui divergir do arquivo [LICENSE](LICENSE), vale a GPL-3.0.
+O visual segue o Material Design 3 Expressive, do Google, sem vínculo ou endosso. Partes do app foram criadas com ajuda de inteligência artificial. Materiais de terceiros, como fontes, ícones e mapas, seguem as próprias licenças.
 
 ## O que eu posso mudar
 
-Posso corrigir o app, mudar a versão e atualizar estes termos. A data no topo é a versão que vale. Se a regra sobre dados deixar de ser "tudo fica no aparelho e eu não fico com nada", eu aviso. Uma atualização destes termos mantém as liberdades já concedidas pela GPL-3.0 sobre uma versão já distribuída sob essa licença.
+Posso corrigir o app, mudar a versão e atualizar estes termos. A data no topo é a versão que vale. Se a regra sobre dados deixar de ser "tudo fica no aparelho e eu não fico com nada", eu aviso.

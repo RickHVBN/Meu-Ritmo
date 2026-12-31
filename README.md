@@ -1,20 +1,8 @@
 # Meu Ritmo
 
-O Meu Ritmo (`com.meuritmo.app`) é um app pessoal de saúde para Android, feito no Brasil. Ele mostra, neste celular, o ritmo do dia: passos, movimento, calorias, sono, coração, peso, altura, oxigênio, água e os lembretes que a própria pessoa configurou.
+O Meu Ritmo (`com.meuritmo.app`) é um app pessoal de saúde para Android. Ele mostra, neste celular, o ritmo do dia: passos, movimento, calorias, sono, coração, peso, altura, oxigênio, água e os lembretes que a própria pessoa configurou.
 
 A versão de partida deste repositório é 0.1.105.10 (versionCode 1105010).
-
-## Autoria
-
-O Meu Ritmo foi escrito do zero por [Tech Central](https://www.threads.com/@techcentral.br), com apoio de ferramentas de inteligência artificial (Grok Build, Claude e outras IAs) durante o desenvolvimento.
-
-A autoria principal e a responsabilidade pelo app são de Tech Central (@techcentral.br).
-
-## Comunidade
-
-Grupo no Telegram: https://t.me/+i6vsd1YOv3w3MWI5
-
-Perfil no Threads: https://www.threads.com/@techcentral.br
 
 ## O que ele faz
 
@@ -27,7 +15,7 @@ Não há conta, servidor nem painel do autor. Eu não recebo esses registros.
 
 ## O que ele lê
 
-Por enquanto, a única leitura de informação da pessoa é pelas permissões que o app pede e pela Conexão Saúde.
+O app lê pelas permissões que pede, pela Conexão Saúde e pelos arquivos que a pessoa escolher importar (Samsung Health, Zepp Life e OpenVitals).
 
 Na Conexão Saúde, e só se a pessoa conceder cada uma, o app pode ler:
 
@@ -47,20 +35,22 @@ Outras permissões do app, também só neste aparelho:
 - início após reiniciar o celular, para repor os lembretes
 - fotos e vídeos, apenas se a pessoa escolher um arquivo
 
-A permissão de internet está no manifesto. A tela abre de um arquivo local do próprio app. O código nativo só abre um endereço externo quando precisa levar a pessoa à página da Conexão Saúde na Play Store, para instalar ou atualizar esse app do Google. Isso não envia os dados de saúde para mim.
+A permissão de internet está no manifesto. A tela abre de um arquivo local do próprio app. Ao abrir o mapa de um treino com rota, o app baixa as imagens do mapa da CARTO ou do OpenStreetMap. Esses serviços recebem o endereço IP do aparelho e a região do mapa que está sendo mostrada. O app também pode abrir a página da Conexão Saúde na Play Store. Isso não envia os dados de saúde para mim.
 
 ## Onde os dados ficam
 
-Tudo do Meu Ritmo fica no aparelho. Apagar o app apaga o que ele guardou nele.
+Os dados do Meu Ritmo ficam no aparelho. Apagar o app apaga o que está nele no aparelho. O backup automático do Android fica ativado neste app. Se o backup também estiver ligado no celular, o Android pode enviar uma cópia dos dados do app para a conta Google da própria pessoa que o usa, e essa cópia pode voltar em uma reinstalação. Ela não vai para a minha conta, e eu não tenho acesso a ela.
 
 O que já estava na Conexão Saúde continua lá, porque esses registros pertencem aos outros apps do celular, não a uma cópia minha.
 
 Se algum dia o app passar a sair do aparelho, guardar dado em outro lugar ou enviar algo para mim, eu aviso antes.
 
-Cada pessoa usa o app do jeito que quiser. O código e os arquivos do projeto seguem a [GNU General Public License v3.0](LICENSE) e os [Termos de uso](TERMOS.md).
+O código é distribuído sob a GPL 3 (arquivo LICENSE). O nome, o ícone e o Broto seguem o que está nos termos.
 
 - [Privacidade](PRIVACIDADE.md)
 - [Termos de uso](TERMOS.md)
+
+Link da nossa comunidade no Telegram: https://t.me/+i6vsd1YOv3w3MWI5
 
 ## Para compilar
 
@@ -79,7 +69,3 @@ A assinatura que atualiza o app já instalado não fica neste repositório.
 O APK sai em `app/build/outputs/apk/release/`.
 
 A interface está em `app/src/main/assets/www/index.html`.
-
-## Licença
-
-Este projeto está licenciado sob a [GNU General Public License v3.0](LICENSE).

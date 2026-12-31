@@ -10,14 +10,20 @@ Tudo do app é salvo no aparelho de quem o usa: anotações, preferências, lemb
 
 Não há conta neste app. Não há servidor meu. Não há banco de dados meu. Não há anúncio que eu use para acompanhar ninguém.
 
-Apagar o app apaga o que ele guardou nele. Não fica uma cópia comigo, porque essa cópia nunca existiu.
+Apagar o app apaga o que está nele no aparelho. O backup automático do Android fica ativado neste app. Se o backup também estiver ligado no celular, o Android pode enviar uma cópia dos dados do app para a conta Google da própria pessoa que o usa, e essa cópia pode voltar em uma reinstalação. Ela não vai para a minha conta, e eu não tenho acesso a ela.
+
+O backup feito dentro do app gera um arquivo. O Meu Ritmo não envia esse arquivo ao Google Drive; a pessoa decide onde guardá-lo e com quem compartilhar.
 
 ## De onde o app lê
 
-Por enquanto, o app só lê informação da pessoa por dois caminhos, os dois no próprio celular:
+O app recebe informação da pessoa por estes caminhos, todos no próprio celular:
 
 1. As permissões que a pessoa concede ao Meu Ritmo.
 2. A Conexão Saúde (Health Connect), nos tipos que a pessoa autorizar: passos, distância, exercícios, andares, calorias, sono, frequência cardíaca, frequência em repouso, variabilidade, peso, altura, hidratação e oxigênio, além de histórico e leitura em segundo plano se isso também for permitido.
+3. Os arquivos que a pessoa escolher importar, do Samsung Health, do Zepp Life ou do OpenVitals.
+4. O que a pessoa anota no próprio app.
+
+Treinos importados podem trazer rotas, que são dados de localização. Elas ficam no aparelho.
 
 Desligar a sincronização pausa a leitura da Conexão Saúde. Não apaga a permissão. A permissão se tira nas configurações do Android ou da Conexão Saúde.
 
@@ -25,7 +31,13 @@ O que a pessoa registra no Meu Ritmo, nesta versão, não é escrito de volta na
 
 ## Internet
 
-A permissão de internet existe. A interface abre de um arquivo que já está dentro do app. O único endereço externo que o código nativo abre é a página da Conexão Saúde na Play Store, se o celular precisar instalar ou atualizar o app do Google. Isso não me entrega os dados de saúde.
+A permissão de internet existe. A interface abre de um arquivo que já está dentro do app. O app usa a internet ou abre endereços externos em casos como estes:
+
+- Ao abrir o mapa de um treino com rota, o app baixa as imagens do mapa da CARTO ou do OpenStreetMap. Esses serviços recebem o endereço IP do aparelho e a região do mapa que está sendo mostrada.
+- A página da Conexão Saúde na Play Store, se o celular precisar instalar ou atualizar o app do Google.
+- Links que a pessoa escolher abrir.
+
+Nada disso me entrega os dados de saúde.
 
 ## O que não é do Meu Ritmo
 
@@ -35,4 +47,8 @@ Fotos ou vídeos só entram se a pessoa escolher um arquivo. Eles não são envi
 
 ## Se isso mudar
 
-Se algum dia o app passar a coletar, transmitir, guardar fora do aparelho ou compartilhar dado de alguém, eu informo antes, neste repositório e no próprio app. Até lá, vale o que está escrito aqui: nada sai do celular para mim, e eu não fico com nada.
+Se algum dia o app passar a coletar, transmitir, guardar fora do aparelho ou compartilhar dado de alguém, eu informo antes, neste repositório e no próprio app. Até lá, vale o que está escrito aqui: eu não recebo os dados de quem usa o app.
+
+## Contato
+
+Dúvidas sobre privacidade: [comunidade no Telegram](https://t.me/+i6vsd1YOv3w3MWI5), que é um grupo (não publique dados de saúde lá).
