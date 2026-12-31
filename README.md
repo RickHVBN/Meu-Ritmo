@@ -45,7 +45,7 @@ O que já estava na Conexão Saúde continua lá, porque esses registros pertenc
 
 Se algum dia o app passar a sair do aparelho, guardar dado em outro lugar ou enviar algo para mim, eu aviso antes.
 
-Cada pessoa usa o app do jeito que quiser, desde que não viole a propriedade e os direitos autorais descritos nos termos.
+Cada pessoa usa o app do jeito que quiser. O código e os arquivos do projeto seguem a [GNU General Public License v3.0](LICENSE) e os [Termos de uso](TERMOS.md).
 
 - [Privacidade](PRIVACIDADE.md)
 - [Termos de uso](TERMOS.md)
