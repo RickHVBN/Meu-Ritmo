@@ -68,16 +68,43 @@ public class Lembretes {
         canais(c);
         SharedPreferences p = prefs(c);
         aguaAoVivo(c);
-        agendar(c, "atencao", p.getBoolean("atencao", false), p.getInt("horaAtencao", 20), 0, ID_ATENCAO);
-        agendar(c, "backup", p.getBoolean("backup", false), 10, 0, ID_BACKUP);
         AlarmManager alarme = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
         if (alarme == null) return;
-        if (p.getBoolean("bebidas", false)) {
-            Calendar quando = proximaBorda(p.getInt("inicio", 8), p.getInt("fim", 22));
-            agendarMillis(c, alarme, "bebidas", quando.getTimeInMillis());
-        } else {
-            alarme.cancel(pendente(c, "bebidas"));
+
+        // Cancela alarmes antigos de janela
+        alarme.cancel(pendente(c, "bebidas"));
+        alarme.cancel(pendente(c, "atencao"));
+
+        String horariosJson = p.getString("horarios", "{}");
+        try {
+            org.json.JSONObject h = new org.json.JSONObject(horariosJson);
+            if (p.getBoolean("bebidas", false) && h.has("bebidas")) {
+                org.json.JSONArray arr = h.optJSONArray("bebidas");
+                if (arr != null) for (int i = 0; i < arr.length(); i++) agendarHora(c, alarme, "bebidas", arr.optInt(i, 8), 0);
+            }
+            if (p.getBoolean("atencao", false) && h.has("atencao")) {
+                org.json.JSONArray arr = h.optJSONArray("atencao");
+                if (arr != null) for (int i = 0; i < arr.length(); i++) agendarHora(c, alarme, "atencao", arr.optInt(i, 20), 0);
+            }
+        } catch (Exception ignored) {
+            // fallback para o comportamento antigo se não houver horarios
+            if (p.getBoolean("bebidas", false)) {
+                Calendar quando = proximaBorda(p.getInt("inicio", 8), p.getInt("fim", 22));
+                agendarMillis(c, alarme, "bebidas", quando.getTimeInMillis());
+            }
+            agendar(c, "atencao", p.getBoolean("atencao", false), p.getInt("horaAtencao", 20), 0, ID_ATENCAO);
         }
+        agendar(c, "backup", p.getBoolean("backup", false), 10, 0, ID_BACKUP);
+    }
+
+    private static void agendarHora(Context c, AlarmManager alarme, String qual, int hora, int minuto) {
+        Calendar quando = Calendar.getInstance();
+        quando.set(Calendar.HOUR_OF_DAY, hora);
+        quando.set(Calendar.MINUTE, minuto);
+        quando.set(Calendar.SECOND, 10);
+        quando.set(Calendar.MILLISECOND, 0);
+        if (quando.getTimeInMillis() <= System.currentTimeMillis()) quando.add(Calendar.DATE, 1);
+        agendarMillis(c, alarme, qual + "-" + hora, quando.getTimeInMillis());
     }
 
     static void aguaAoVivo(Context c) {
@@ -97,7 +124,7 @@ public class Lembretes {
 
     static Notification cartao(Context c) {
         SharedPreferences p = prefs(c);
-        if (!p.getBoolean("bebidas", false) || !naJanela(p)) return null;
+        if (!p.getBoolean("bebidas", false) || !noHorario(p)) return null;
         int ml = deHoje(p);
         int meta = Math.max(100, p.getInt("aguaMeta", 2000));
         if (ml >= meta) return null;
@@ -116,6 +143,21 @@ public class Lembretes {
         nowBar(c, b, feito, meta);
         promover(b, feito, meta);
         return b.build();
+    }
+
+    private static boolean noHorario(SharedPreferences p) {
+        try {
+            String json = p.getString("horarios", "{}");
+            org.json.JSONObject h = new org.json.JSONObject(json);
+            if (!h.has("bebidas")) return naJanela(p);
+            org.json.JSONArray arr = h.optJSONArray("bebidas");
+            if (arr == null) return naJanela(p);
+            int agora = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
+            for (int i = 0; i < arr.length(); i++) if (arr.optInt(i) == agora) return true;
+            return false;
+        } catch (Exception e) {
+            return naJanela(p);
+        }
     }
 
     static Notification minimo(Context c) {
