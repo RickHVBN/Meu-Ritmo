@@ -1,8 +1,54 @@
 # Meu Ritmo
 
-Projeto Android `com.meuritmo.app`, versão de partida 0.1.105.10 (versionCode 1105010).
+O Meu Ritmo (`com.meuritmo.app`) é um app pessoal de saúde para Android. Ele mostra, neste celular, o ritmo do dia: passos, movimento, calorias, sono, coração, peso, altura, oxigênio, água e os lembretes que a própria pessoa configurou.
 
-Para gerar um APK que atualize o app já instalado, a assinatura tem de ser a mesma. A chave não fica neste repositório. Ela vai no zip separado `Meu-Ritmo-chave.zip`.
+A versão de partida deste repositório é 0.1.105.10 (versionCode 1105010).
+
+## O que ele faz
+
+- Mostra a atividade do dia e os registros que a pessoa acompanha.
+- Lê, quando a pessoa permite, os dados da Conexão Saúde (Health Connect) e preenche os cartões neste aparelho.
+- Avisa com notificações de lembrete, inclusive a notificação ao vivo da água.
+- Guarda as preferências e o que a pessoa anota no próprio app.
+
+Não há conta, servidor nem painel do autor. Eu não recebo esses registros.
+
+## O que ele lê
+
+Por enquanto, a única leitura de informação da pessoa é pelas permissões que o app pede e pela Conexão Saúde.
+
+Na Conexão Saúde, e só se a pessoa conceder cada uma, o app pode ler:
+
+- passos, distância, exercícios e andares
+- calorias ativas e calorias totais
+- sono
+- frequência cardíaca, frequência em repouso e variabilidade
+- peso, altura, hidratação e saturação de oxigênio
+- histórico e, se a pessoa permitir, leitura em segundo plano
+
+A leitura da Conexão Saúde acontece neste celular. Esta versão não envia de volta para a Conexão Saúde o que a pessoa registra no Meu Ritmo.
+
+Outras permissões do app, também só neste aparelho:
+
+- notificações, para os lembretes
+- serviço em primeiro plano, para a notificação ao vivo da água
+- início após reiniciar o celular, para repor os lembretes
+- fotos e vídeos, apenas se a pessoa escolher um arquivo
+
+A permissão de internet está no manifesto. A tela abre de um arquivo local do próprio app. O código nativo só abre um endereço externo quando precisa levar a pessoa à página da Conexão Saúde na Play Store, para instalar ou atualizar esse app do Google. Isso não envia os dados de saúde para mim.
+
+## Onde os dados ficam
+
+Tudo do Meu Ritmo fica no aparelho. Apagar o app apaga o que ele guardou nele.
+
+O que já estava na Conexão Saúde continua lá, porque esses registros pertencem aos outros apps do celular, não a uma cópia minha.
+
+Se algum dia o app passar a sair do aparelho, guardar dado em outro lugar ou enviar algo para mim, eu aviso antes.
+
+Cada pessoa usa o app do jeito que quiser, desde que não viole a propriedade e os direitos autorais descritos nos termos.
+
+- [Privacidade](PRIVACIDADE.md)
+- [Termos de uso](TERMOS.md)
 
 ## Para compilar
 
@@ -11,10 +57,10 @@ Para gerar um APK que atualize o app já instalado, a assinatura tem de ser a me
 - Android Gradle Plugin 8.7.3
 - Gradle 8.11.1 (já há `gradlew`)
 
-Na pasta do projeto:
+A assinatura que atualiza o app já instalado não fica neste repositório.
 
 1. Copie `keystore.properties.example` para `keystore.properties`.
-2. Deixe o `debug.keystore` na pasta pai do projeto, ou mude `storeFile` para o caminho real.
+2. Aponte `storeFile` para o `debug.keystore` guardado fora do Git.
 3. Suba `versionCode` e `versionName` antes de instalar por cima.
 4. Rode `./gradlew assembleRelease`.
 
