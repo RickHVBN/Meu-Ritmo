@@ -231,14 +231,7 @@ internal fun Fichas(textos: List<String>, modifier: Modifier = Modifier, cor: Co
 
 @Composable
 internal fun CartaoTreinador(p: Prontidao, comBroto: Boolean, borraNumeros: Boolean, aberto: Boolean, visivel: Boolean, abrir: () -> Unit) {
-    val v = p.nota
-    if (v == null) {
-        Cartao {
-            Texto(t("Seu treino de hoje"), Letra.cartao)
-            Texto(t("Ainda faltam dados para calcular."), Letra.nota, LocalCores.current.suave)
-        }
-        return
-    }
+    val v = p.nota ?: return
     val lima = Color(0xFFB6FF6A)
     val escuro = Color(0xFF3B0715)
     val rosado = Color(0xFFFFDBE2)

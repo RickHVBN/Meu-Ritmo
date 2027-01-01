@@ -328,7 +328,6 @@ internal val FRASES_NOVAS = mapOf(
     "O que eu sugiro" to ("What I suggest" to "Lo que sugiero"),
     "Sugestão" to ("Suggestion" to "Sugerencia"),
     "Seu treino de hoje" to ("Your workout today" to "Tu entreno de hoy"),
-    "Ainda faltam dados para calcular." to ("Not enough data to calculate yet." to "Todavía faltan datos para calcular."),
     "Treino intenso" to ("Intense workout" to "Entreno intenso"),
     "Treino forte, se você se sentir bem." to ("A hard session, if you feel good." to "Entreno fuerte, si te sientes bien."),
     "Pular o aquecimento." to ("Skipping the warm-up." to "Saltarte el calentamiento."),
