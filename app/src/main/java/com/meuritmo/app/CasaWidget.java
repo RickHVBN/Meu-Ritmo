@@ -6,6 +6,12 @@ import android.appwidget.AppWidgetProvider;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.content.res.Configuration;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.RectF;
+import android.os.Bundle;
 import android.widget.RemoteViews;
 
 import org.json.JSONObject;
@@ -15,7 +21,11 @@ public class CasaWidget extends AppWidgetProvider {
     protected String tipo() { return "energy"; }
 
     @Override public void onUpdate(Context c, AppWidgetManager m, int[] ids) {
-        for (int id : ids) m.updateAppWidget(id, montar(c, tipo()));
+        for (int id : ids) atualizar(c, m, id, tipo());
+    }
+
+    @Override public void onAppWidgetOptionsChanged(Context c, AppWidgetManager m, int id, Bundle novo) {
+        atualizar(c, m, id, tipo());
     }
 
     static void publicar(Context c) {
@@ -25,8 +35,14 @@ public class CasaWidget extends AppWidgetProvider {
             try { amostra = (CasaWidget) tipo.getDeclaredConstructor().newInstance(); }
             catch (Exception e) { continue; }
             for (int id : m.getAppWidgetIds(new ComponentName(c, tipo)))
-                m.updateAppWidget(id, montar(c, amostra.tipo()));
+                atualizar(c, m, id, amostra.tipo());
         }
+    }
+
+    static void atualizar(Context c, AppWidgetManager m, int id, String tipo) {
+        Bundle opcoes = m.getAppWidgetOptions(id);
+        int largura = opcoes == null ? 0 : opcoes.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0);
+        m.updateAppWidget(id, montar(c, tipo, largura >= 220));
     }
 
     static final Class<?>[] TIPOS = {
@@ -37,11 +53,15 @@ public class CasaWidget extends AppWidgetProvider {
     };
 
     static RemoteViews montar(Context c, String tipo) {
+        return montar(c, tipo, false);
+    }
+
+    static RemoteViews montar(Context c, String tipo, boolean largo) {
         JSONObject imp = WidgetLeitura.objeto(c, "imp");
         JSONObject extra = WidgetLeitura.objeto(c, "extra");
         JSONObject estado = WidgetLeitura.objeto(c, "estado");
         String dia = WidgetLeitura.hoje();
-        RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.widget_casa);
+        RemoteViews v = new RemoteViews(c.getPackageName(), largo ? R.layout.widget_casa_largo : R.layout.widget_casa);
         String titulo = c.getString(tituloDe(tipo));
         String valor = "–";
         String apoio = c.getString(R.string.widget_sem_dados);
@@ -181,10 +201,61 @@ public class CasaWidget extends AppWidgetProvider {
         v.setTextViewText(R.id.titulo, titulo);
         v.setTextViewText(R.id.valor, valor);
         v.setTextViewText(R.id.apoio, apoio);
+        v.setImageViewBitmap(R.id.grafico, barras(c, imp, tipo, dia));
         Intent abre = new Intent(c, MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
         PendingIntent pi = PendingIntent.getActivity(c, tipo.hashCode() & 0xffff, abre, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         v.setOnClickPendingIntent(R.id.raiz, pi);
         return v;
+    }
+
+    static Bitmap barras(Context c, JSONObject imp, String tipo, String dia) {
+        String chave = chaveDaSerie(tipo);
+        Bitmap bmp = Bitmap.createBitmap(420, 160, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(bmp);
+        boolean noite = (c.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+        Paint tinta = new Paint(Paint.ANTI_ALIAS_FLAG);
+        int cor = noite ? 0xFFD0BCFF : 0xFF6750A4;
+        int vazio = noite ? 0xFF49454F : 0xFFCAC4D0;
+        double[] vals = new double[7];
+        double topo = 1;
+        java.util.Calendar cal = java.util.Calendar.getInstance();
+        String[] partes = dia.split("-");
+        cal.set(Integer.parseInt(partes[0]), Integer.parseInt(partes[1]) - 1, Integer.parseInt(partes[2]));
+        cal.add(java.util.Calendar.DAY_OF_MONTH, -6);
+        for (int i = 0; i < 7; i++) {
+            String d = String.format(java.util.Locale.US, "%04d-%02d-%02d", cal.get(java.util.Calendar.YEAR), cal.get(java.util.Calendar.MONTH) + 1, cal.get(java.util.Calendar.DAY_OF_MONTH));
+            Double v = chave == null ? null : WidgetLeitura.valor(imp, chave, d);
+            vals[i] = v == null ? 0 : v;
+            if (vals[i] > topo) topo = vals[i];
+            cal.add(java.util.Calendar.DAY_OF_MONTH, 1);
+        }
+        float gap = 10f;
+        float largura = (420f - gap * 6f) / 7f;
+        for (int i = 0; i < 7; i++) {
+            float altura = vals[i] <= 0 ? 12f : Math.max(18f, (float) (vals[i] / topo) * 150f);
+            float x = i * (largura + gap);
+            tinta.setColor(vals[i] <= 0 ? vazio : cor);
+            canvas.drawRoundRect(new RectF(x, 160f - altura, x + largura, 160f), 12f, 12f, tinta);
+        }
+        return bmp;
+    }
+
+    private static String chaveDaSerie(String tipo) {
+        switch (tipo) {
+            case "sono": return "sleep";
+            case "ativ": case "passos": case "seq": return "steps";
+            case "fc": case "rep": return "fc";
+            case "carga": return "load";
+            case "weight": return "weight";
+            case "stress": return "stress";
+            case "hr": return "hr";
+            case "spo2": return "spo2";
+            case "km": return "km";
+            case "kcal": return "kcal";
+            case "min": return "min";
+            case "energy": return "energy";
+            default: return null;
+        }
     }
 
     private static Double ultimo(JSONObject imp, String chave, String dia) {
