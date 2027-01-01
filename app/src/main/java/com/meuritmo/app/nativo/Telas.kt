@@ -19,6 +19,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -35,6 +39,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.json.JSONArray
+import org.json.JSONObject
 import java.time.LocalDate
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -269,16 +274,20 @@ private fun CartaoVital(
 
 
 @Composable
-internal fun Nutricao(registros: Registros, dia: String, agua: (Int) -> Unit) {
+internal fun Nutricao(registros: Registros, dia: String, agua: (Int) -> Unit, mudarEstado: ((JSONObject) -> Unit) -> Unit, ir: (String) -> Unit) {
     val cores = LocalCores.current
     val hoje = LocalDate.now().toString()
     val bebida = registros.agua(hoje)
     val alvo = registros.metaAgua()
     val parte = if (alvo > 0) bebida.toFloat() / alvo else 0f
+    var calculo by remember { mutableStateOf(false) }
     Colunas {
         Inteira { Titulo(t("Nutrição")) }
         Cartao {
-            Texto(t("Hidratação"), Letra.cartao, modifier = Modifier.padding(top = 8.dp, bottom = 16.dp))
+            Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Texto(t("Hidratação"), Letra.cartao, modifier = Modifier.weight(1f))
+                Texto(t("Informações"), Letra.botao, cores.primario, Modifier.clickable { ir("agua") }.padding(8.dp))
+            }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(132.dp, 172.dp), contentAlignment = Alignment.BottomCenter) {
                     Gota(parte, cores.primario, Modifier.fillMaxSize())
@@ -306,6 +315,8 @@ internal fun Nutricao(registros: Registros, dia: String, agua: (Int) -> Unit) {
                 BotaoTonal(t("Garrafa"), Modifier.weight(1f), "500 ml", Simbolos.MAIS) { agua(500) }
             }
         }
+        ConviteDaAgua(registros, mudarEstado) { calculo = true }
+        if (calculo) CalculoDaAgua(registros, mudarEstado) { calculo = false }
         val dias = registros.diasComAgua().take(5)
         if (dias.isNotEmpty()) Cartao {
             Texto(t("Últimos registros"), Letra.cartao)
