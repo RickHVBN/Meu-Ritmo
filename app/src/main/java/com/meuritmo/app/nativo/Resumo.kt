@@ -57,16 +57,26 @@ internal val nomesDosWidgets = mapOf(
     "seq" to "Sequência de passos"
 )
 
-private val padrao = listOf(
+internal val widgetsPadrao = listOf(
     "energy" to "s", "sono" to "s", "pai" to "w", "ativ" to "w", "fc" to "w", "treino" to "w",
     "carga" to "s", "weight" to "s", "stress" to "w", "hr" to "s", "spo2" to "s", "exame" to "s"
 )
 
-private data class Peca(val id: String, val largo: Boolean)
+internal data class Peca(val id: String, val largo: Boolean)
+
+internal fun widgetsEscolhidos(registros: Registros): List<Pair<String, String>> {
+    val salvos = registros.estado.optJSONArray("widgets")
+    val lista = if (salvos == null) widgetsPadrao else (0 until salvos.length()).mapNotNull { i ->
+        val item = salvos.optJSONArray(i) ?: return@mapNotNull null
+        item.optString(0) to item.optString(1)
+    }
+    val oculta = registros.prefs.ocultaPeso
+    return lista.filter { it.first in nomesDosWidgets && !(oculta && (it.first == "weight" || it.first == "exame")) }
+}
 
 private fun escolhidos(registros: Registros): List<Peca> {
     val salvos = registros.estado.optJSONArray("widgets")
-    val lista = if (salvos == null) padrao else (0 until salvos.length()).mapNotNull { i ->
+    val lista = if (salvos == null) widgetsPadrao else (0 until salvos.length()).mapNotNull { i ->
         val item = salvos.optJSONArray(i) ?: return@mapNotNull null
         item.optString(0) to item.optString(1)
     }
@@ -94,7 +104,7 @@ private fun saudacaoAgora() = when (LocalTime.now().hour) {
 }
 
 @Composable
-internal fun Resumo(registros: Registros, colunas: Int, ir: (String) -> Unit, conversar: () -> Unit) {
+internal fun Resumo(registros: Registros, colunas: Int, ir: (String) -> Unit, editar: () -> Unit, conversar: () -> Unit) {
     val prefs = registros.prefs
     val dia = registros.ultimoDia
     val nome = registros.nomeDeTratamento()
@@ -139,6 +149,8 @@ internal fun Resumo(registros: Registros, colunas: Int, ir: (String) -> Unit, co
             }
         }
     }
+    Spacer(Modifier.height(16.dp))
+    BotaoTonal(t("Editar tela inicial"), Modifier.fillMaxWidth(), preenchido = false, onClick = editar)
 }
 
 private class Conteudo(
@@ -179,7 +191,7 @@ private fun abreAo(id: String) = when (id) {
 }
 
 @Composable
-private fun Widget(peca: Peca, registros: Registros, dia: String, modifier: Modifier, ir: (String) -> Unit) {
+internal fun Widget(peca: Peca, registros: Registros, dia: String, modifier: Modifier, ir: (String) -> Unit) {
     val cores = LocalCores.current
     val sono = peca.id == "sono"
     val fonte = remember { MutableInteractionSource() }
