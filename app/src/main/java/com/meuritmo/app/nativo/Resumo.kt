@@ -73,9 +73,9 @@ internal fun Resumo(registros: Registros, dia: String, abrir: (String) -> Unit) 
         ?: registros.perfil.optString("nome")
     val hora = LocalTime.now().hour
     val saudacao = when (hora) {
-        in 5..11 -> "Bom dia"
-        in 12..17 -> "Boa tarde"
-        else -> "Boa noite"
+        in 5..11 -> t("Bom dia")
+        in 12..17 -> t("Boa tarde")
+        else -> t("Boa noite")
     }
     Spacer(Modifier.height(30.dp))
     Texto(if (nome.isBlank()) saudacao else "$saudacao,\n$nome", Letra.titulo, modifier = Modifier.padding(horizontal = 4.dp))
@@ -113,14 +113,14 @@ private fun horas(horas: Int, minutos: Int) = buildAnnotatedString {
 }
 
 private fun meta(valor: Double?, alvo: Double) =
-    if (alvo > 0) "${((valor ?: 0.0) / alvo * 100).roundToInt()}% da meta" else "Últimos 7 dias"
+    if (alvo > 0) t("%d%% da meta", ((valor ?: 0.0) / alvo * 100).roundToInt()) else t("Últimos 7 dias")
 
 @Composable
 private fun Widget(peca: Peca, registros: Registros, dia: String, modifier: Modifier, abrir: () -> Unit) {
     val cores = LocalCores.current
     val sono = peca.id == "sono"
     Cartao(modifier, if (sono) cores.recipiente else cores.cartao, abrir = abrir) {
-        Texto(nomes.getValue(peca.id), Letra.widget, linhas = 2)
+        Texto(t(nomes.getValue(peca.id)), Letra.widget, linhas = 2)
         Spacer(Modifier.height(8.dp))
         val corDoValor = if (sono) cores.sobreRecipiente else cores.texto
         if (peca.id == "ativ") Atividade(registros, dia, peca.largo)
@@ -183,7 +183,7 @@ private fun conteudo(peca: Peca, registros: Registros, dia: String): Conteudo {
             val minutos = v?.let { (it * 60).roundToInt() }
             Conteudo(
                 if (minutos == null) medida("–") else horas(minutos / 60, minutos % 60),
-                if (v == null) "Sem dados" else meta(v, registros.meta("sleep")),
+                if (v == null) t("Sem dados") else meta(v, registros.meta("sleep")),
                 cores.primario
             ) { m ->
                 if (noite != null) Box(m, contentAlignment = Alignment.BottomCenter) { Hipnograma(noite, Modifier.fillMaxWidth().heightIn(max = 96.dp).fillMaxHeight()) }
@@ -192,7 +192,7 @@ private fun conteudo(peca: Peca, registros: Registros, dia: String): Conteudo {
         }
         "fc" -> {
             val coracao = registros.coracaoDoDia(dia)
-            if (coracao == null) Conteudo(medida(num(registros.valor("fc", dia)), "bpm"), "Média do dia", cores.terciario)
+            if (coracao == null) Conteudo(medida(num(registros.valor("fc", dia)), "bpm"), t("Média do dia"), cores.terciario)
             else {
                 val i = coracao.amostras.indexOfLast { it != null }
                 val horario = "%02d:%02d".format(i / 4, i % 4 * 15)
@@ -208,7 +208,7 @@ private fun conteudo(peca: Peca, registros: Registros, dia: String): Conteudo {
             val total = lista.sumOf { it.optDouble(2, 0.0) }.roundToInt()
             Conteudo(
                 horas(total / 60, total % 60),
-                "${lista.size} ${if (lista.size == 1) "sessão" else "sessões"}",
+                "${lista.size} ${if (lista.size == 1) t("sessão") else t("sessões")}",
                 cores.terciario
             ) { m ->
                 val porDia = dias.map { d -> lista.filter { it.optString(0) == d }.sumOf { it.optDouble(2, 0.0) }.takeIf { it > 0 } }
@@ -218,7 +218,7 @@ private fun conteudo(peca: Peca, registros: Registros, dia: String): Conteudo {
         "weight" -> {
             val pesos = registros.ultimos("weight", dia, 7)
             val ultimo = pesos.lastOrNull()
-            if (ultimo == null) Conteudo(medida("–"), "Sem dados nesta data", cores.suave)
+            if (ultimo == null) Conteudo(medida("–"), t("Sem dados nesta data"), cores.suave)
             else {
                 val imc = registros.imc(ultimo.second)?.let { "IMC ${num(it, 1)} · " }.orEmpty()
                 Conteudo(medida(num(ultimo.second, 1), "kg"), imc + dataCompleta(ultimo.first), cores.primario) { m ->
@@ -229,24 +229,24 @@ private fun conteudo(peca: Peca, registros: Registros, dia: String): Conteudo {
         "spo2" -> {
             val leituras = registros.ultimos("spo2", dia, 7)
             val ultima = leituras.lastOrNull()
-            if (ultima == null) Conteudo(medida("–"), "Sem dados nesta data", cores.suave)
+            if (ultima == null) Conteudo(medida("–"), t("Sem dados nesta data"), cores.suave)
             else Conteudo(medida(num(ultima.second), "%"), dataCompleta(ultima.first), cores.primario) { m ->
                 Barras(leituras.map { it.second }, cores.primario, m, if (largo) leituras.map { it.first.takeLast(2) } else null, doZero = false)
             }
         }
-        "hr" -> Conteudo(medida(num(registros.valor("hr", dia)), "bpm"), "Dormindo", cores.primario) { m ->
+        "hr" -> Conteudo(medida(num(registros.valor("hr", dia)), "bpm"), t("Dormindo"), cores.primario) { m ->
             Barras(registros.semana("hr", dia), cores.primario, m, letras, doZero = false)
         }
         "seq" -> {
             val (atual, maior) = registros.sequencia(dia)
-            Conteudo(medida(atual.toString(), if (atual == 1) "dia" else "dias"), "Recorde: $maior", cores.primario) { _ ->
+            Conteudo(medida(atual.toString(), if (atual == 1) t("dia") else t("dias")), t("Recorde: %s", maior.toString()), cores.primario) { _ ->
                 Pontos(semana.map { (registros.valor("steps", it) ?: 0.0) >= registros.meta("steps") }, cores.primario)
             }
         }
         "agua" -> {
             val bebida = registros.agua(LocalDate.now().toString())
             val alvo = registros.metaAgua()
-            Conteudo(medida(num(bebida.toDouble()), "ml"), if (bebida >= alvo) "Meta batida" else "Faltam ${num((alvo - bebida).toDouble())} ml", cores.primario) { _ ->
+            Conteudo(medida(num(bebida.toDouble()), "ml"), if (bebida >= alvo) t("Meta batida") else t("Faltam %s ml", num((alvo - bebida).toDouble())), cores.primario) { _ ->
                 Progresso(if (alvo > 0) bebida.toFloat() / alvo else 0f, cores.primario)
             }
         }

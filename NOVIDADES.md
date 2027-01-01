@@ -1,10 +1,10 @@
-# Meu Ritmo 0.1.105.40
+# Meu Ritmo 0.1.105.41
 
 O APK desta versão ainda não foi gerado.  
 Pacote: `com.meuritmo.app`  
-Código de versão: `1105034`
+Código de versão: `1105035`
 
-O Claude ajustou as telas nativas ao desenho do HTML: a mesma fonte, as mesmas cores, os cartões do resumo e as telas de sono, treinos e ajustes. O cartão do Broto ainda não entra no resumo nativo, para o desenho dele continuar igual. O ícone Meu Ritmo continua abrindo a versão atual.
+A versão nativa ganhou inglês e espanhol. Em Ajustes dá para seguir o celular ou escolher português, inglês ou espanhol. A versão em HTML continua em português. O ícone Meu Ritmo continua abrindo a versão atual.
 
 A leitura da Conexão Saúde mostra quantos registros já entraram e salva aos poucos. Os treinos deixam de sumir numa leitura nova. A tela de sono mostra o oxigênio quando há medição na noite. Atividade diária e Treinos ganharam o seletor de dia. Os widgets novos se chamam Sinais, Medidas, Movimento, Nutrição, Atenção plena e Ciclo. Se o app fechar por um erro, a próxima abertura mostra o registro desse erro.
 
@@ -41,6 +41,7 @@ O Broto é o mascote. O desenho dele não muda sem pedido. Ele consulta o que j�
 
 ## Novidades até esta versão
 
+- **0.1.105.41.** A versão nativa ganhou inglês e espanhol.
 - **0.1.105.40.** O Claude aproximou as telas nativas do desenho do HTML.
 - **0.1.105.39.** As telas nativas voltam ao desenho do Meu Ritmo.
 - **0.1.105.38.** Primeiras telas nativas, com a versão atual ainda no ícone principal.

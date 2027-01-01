@@ -74,11 +74,11 @@ internal fun Cartao(
 internal fun Areas(atual: String?, escolher: (String) -> Unit) {
     val cores = LocalCores.current
     val itens = listOf(
-        Triple("ativ", Simbolos.CORRIDA, "Atividade"),
-        Triple("sono", Simbolos.SONO, "Sono"),
-        Triple("vitais", Simbolos.CORACAO, "Informações Vitais"),
-        Triple("mente", Simbolos.MENTE, "Consciência Plena"),
-        Triple("nutri", Simbolos.MACA, "Nutrição")
+        Triple("ativ", Simbolos.CORRIDA, t("Atividade")),
+        Triple("sono", Simbolos.SONO, t("Sono")),
+        Triple("vitais", Simbolos.CORACAO, t("Informações Vitais")),
+        Triple("mente", Simbolos.MENTE, t("Consciência Plena")),
+        Triple("nutri", Simbolos.MACA, t("Nutrição"))
     )
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         itens.forEach { (id, simbolo, nome) ->
@@ -99,11 +99,11 @@ internal fun Areas(atual: String?, escolher: (String) -> Unit) {
 internal fun Barra(atual: String, modifier: Modifier, escolher: (String) -> Unit) {
     val cores = LocalCores.current
     val itens = listOf(
-        Triple("home", Simbolos.CASA, "Resumo"),
-        Triple("trend", Simbolos.TENDENCIA, "Tendências"),
-        Triple("conq", Simbolos.ESTRELA, "Metas"),
-        Triple("perfil", Simbolos.PESSOA, "Perfil"),
-        Triple("cfg", Simbolos.AJUSTES, "Ajustes")
+        Triple("home", Simbolos.CASA, t("Resumo")),
+        Triple("trend", Simbolos.TENDENCIA, t("Tendências")),
+        Triple("conq", Simbolos.ESTRELA, t("Metas")),
+        Triple("perfil", Simbolos.PESSOA, t("Perfil")),
+        Triple("cfg", Simbolos.AJUSTES, t("Ajustes"))
     )
     val indice = itens.indexOfFirst { it.first == atual }.coerceAtLeast(0)
     val destaque by animateDpAsState(60.dp * indice, spring(dampingRatio = 0.7f, stiffness = Spring.StiffnessMediumLow), label = "barra")
@@ -132,7 +132,7 @@ internal fun SeletorDia(dia: String, dias: List<String>, escolher: (String) -> U
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        SetaDia(Simbolos.ANTERIOR, "Dia anterior", indice > 0, RoundedCornerShape(28.dp, 12.dp, 12.dp, 28.dp)) { escolher(dias[indice - 1]) }
+        SetaDia(Simbolos.ANTERIOR, t("Dia anterior"), indice > 0, RoundedCornerShape(28.dp, 12.dp, 12.dp, 28.dp)) { escolher(dias[indice - 1]) }
         Row(
             Modifier.weight(1f).height(56.dp).clip(RoundedCornerShape(12.dp)).background(cores.cartao),
             horizontalArrangement = Arrangement.Center,
@@ -142,7 +142,7 @@ internal fun SeletorDia(dia: String, dias: List<String>, escolher: (String) -> U
             Spacer(Modifier.width(10.dp))
             Texto(rotuloDia(dia), Letra.botao.copy(tamanho = 16f), linhas = 1)
         }
-        SetaDia(Simbolos.PROXIMO, "Próximo dia", indice >= 0 && indice < dias.lastIndex, RoundedCornerShape(12.dp, 28.dp, 28.dp, 12.dp)) { escolher(dias[indice + 1]) }
+        SetaDia(Simbolos.PROXIMO, t("Próximo dia"), indice >= 0 && indice < dias.lastIndex, RoundedCornerShape(12.dp, 28.dp, 28.dp, 12.dp)) { escolher(dias[indice + 1]) }
     }
 }
 
@@ -163,7 +163,7 @@ private fun SetaDia(simbolo: String, nome: String, ativa: Boolean, forma: Shape,
 internal fun Segmento(treinos: Boolean, mudar: (Boolean) -> Unit) {
     val cores = LocalCores.current
     Row(Modifier.fillMaxWidth().padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-        listOf("Resumo" to false, "Treinos" to true).forEachIndexed { i, (nome, valor) ->
+        listOf(t("Resumo") to false, t("Treinos") to true).forEachIndexed { i, (nome, valor) ->
             val on = treinos == valor
             val forma = when {
                 on -> RoundedCornerShape(16.dp)
@@ -251,26 +251,34 @@ internal fun Aviso(texto: String) {
     Cartao { Texto(texto, Letra.apoio, LocalCores.current.suave, Modifier.fillMaxWidth(), TextAlign.Start) }
 }
 
-private val brasil = Locale("pt", "BR")
-
 internal fun data(dia: String): LocalDate? = try { LocalDate.parse(dia) } catch (_: Exception) { null }
 
 internal fun rotuloDia(dia: String): String {
     val d = data(dia) ?: return dia
     val hoje = LocalDate.now()
+    val local = Idioma.locale()
     val nome = when (d) {
-        hoje -> "Hoje"
-        hoje.minusDays(1) -> "Ontem"
-        else -> d.format(DateTimeFormatter.ofPattern("EEE", brasil)).removeSuffix(".").replaceFirstChar { it.uppercase() }
+        hoje -> t("Hoje")
+        hoje.minusDays(1) -> t("Ontem")
+        else -> d.format(DateTimeFormatter.ofPattern("EEE", local)).removeSuffix(".").replaceFirstChar { it.uppercase() }
     }
-    val resto = d.format(DateTimeFormatter.ofPattern("d MMM", brasil)).replace(".", "")
+    val resto = d.format(DateTimeFormatter.ofPattern("d MMM", local)).replace(".", "")
     return if (d.year == hoje.year) "$nome, $resto" else "$nome, $resto ${d.year}"
 }
 
-internal fun dataCompleta(dia: String): String = data(dia)?.format(DateTimeFormatter.ofPattern("dd/MM/yyyy", brasil)) ?: dia
+internal fun dataCompleta(dia: String): String {
+    val formato = if (Idioma.codigo() == "en") "MM/dd/yyyy" else "dd/MM/yyyy"
+    return data(dia)?.format(DateTimeFormatter.ofPattern(formato, Idioma.locale())) ?: dia
+}
 
-internal fun dataMedia(dia: String): String = data(dia)?.format(DateTimeFormatter.ofPattern("d MMM", brasil))?.replace(".", "") ?: dia
+internal fun dataMedia(dia: String): String = data(dia)?.format(DateTimeFormatter.ofPattern("d MMM", Idioma.locale()))?.replace(".", "") ?: dia
 
-internal fun diaMes(dia: String): String = data(dia)?.format(DateTimeFormatter.ofPattern("dd/MM", brasil)) ?: dia
+internal fun diaMes(dia: String): String {
+    val formato = if (Idioma.codigo() == "en") "MM/dd" else "dd/MM"
+    return data(dia)?.format(DateTimeFormatter.ofPattern(formato, Idioma.locale())) ?: dia
+}
 
-internal fun mesAno(dia: String): String = data(dia)?.format(DateTimeFormatter.ofPattern("MMMM 'de' yyyy", brasil)) ?: dia
+internal fun mesAno(dia: String): String {
+    val formato = if (Idioma.codigo() == "pt") "MMMM 'de' yyyy" else "MMMM yyyy"
+    return data(dia)?.format(DateTimeFormatter.ofPattern(formato, Idioma.locale()))?.replaceFirstChar { it.uppercase() } ?: dia
+}

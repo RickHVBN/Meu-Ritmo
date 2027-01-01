@@ -43,7 +43,7 @@ class DadosNativos(context: Context) {
 
     fun aplicarLeitura(json: String): String {
         val lido = try { JSONObject(json) } catch (_: Exception) {
-            return "Não consegui ler a Conexão Saúde."
+            return t("Não consegui ler a Conexão Saúde.")
         }
         if (lido.has("erro")) return lido.optString("erro")
         synchronized(trava) {
@@ -136,8 +136,8 @@ class DadosNativos(context: Context) {
             gravarEstado(estado)
         }
         val regs = lido.optInt("regs")
-        return if (lido.optBoolean("parcial")) "Salvei $regs registros até agora."
-        else "Leitura gravada: $regs registros."
+        return if (lido.optBoolean("parcial")) t("Salvei %d registros até agora.", regs)
+        else t("Leitura gravada: %d registros.", regs)
     }
 
     fun somarAgua(dia: String, ml: Int) {
