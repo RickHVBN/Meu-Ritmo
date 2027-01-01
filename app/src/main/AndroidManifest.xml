@@ -84,7 +84,8 @@
             android:name=".nativo.NativoActivity"
             android:exported="true"
             android:label="@string/nativo_nome"
-            android:theme="@style/App">
+            android:theme="@style/App"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|uiMode|density|fontScale|navigation">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>

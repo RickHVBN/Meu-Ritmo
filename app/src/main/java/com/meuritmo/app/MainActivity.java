@@ -56,6 +56,8 @@ public class MainActivity extends ComponentActivity {
     private DadosDisco dados;
     private volatile String leituraJson = "";
     private volatile String parcialJson = "";
+    private String pedido;
+    private boolean carregada;
     private final ActivityResultLauncher<Set<String>> pedirSaude = registerForActivityResult(SaudeConnect.contrato(), ok -> avisarSaude("hcDepoisPermissao"));
 
     @Override
@@ -133,6 +135,8 @@ public class MainActivity extends ComponentActivity {
             @Override
             public void onPageFinished(WebView view, String url) {
                 view.evaluateJavascript(PONTE, null);
+                carregada = true;
+                irParaPedido();
             }
 
             @Override
@@ -170,9 +174,42 @@ public class MainActivity extends ComponentActivity {
         Lembretes.aplicar(this);
         pedirPermissoes();
         pedirAlarmeExato();
-        String url = "https://appassets.androidplatform.net/assets/www/index.html?v=1105035";
+        pedirTela(getIntent());
+        String url = "https://appassets.androidplatform.net/assets/www/index.html?v=1105036";
         if (savedInstanceState == null) url += "&abre=1";
         web.loadUrl(url);
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        pedirTela(intent);
+    }
+
+    /** A versão nativa abre aqui o que ainda não tem tela própria. */
+    private void pedirTela(Intent intent) {
+        String tela = intent == null ? null : intent.getStringExtra("abrir");
+        if (tela != null && tela.matches("broto|dados|aparencia|armaz|versao|exam")) pedido = tela;
+        if (intent != null) intent.removeExtra("abrir");
+    }
+
+    private void irParaPedido() {
+        if (web == null || pedido == null) return;
+        String alvo = "broto".equals(pedido) || "exam".equals(pedido)
+                ? "tab='" + pedido + "';cfs=null" : "tab='cfg';cfs='" + pedido + "'";
+        pedido = null;
+        web.postDelayed(() -> {
+            if (web != null) web.evaluateJavascript("try{key=null;wk=null;" + alvo + ";render();scrollTo(0,0)}catch(e){}", null);
+        }, 300);
+    }
+
+    /** Recarrega se a versão nativa gravou ajustes; só depois abre a tela pedida. */
+    private void receberDaNativa() {
+        if (web == null || !carregada) return;
+        web.evaluateJavascript("!!(window.lerNativo&&window.lerNativo())", recarregou -> {
+            if ("true".equals(recarregou)) carregada = false;
+            else irParaPedido();
+        });
     }
 
     static void avisarAgua() {
@@ -188,6 +225,7 @@ public class MainActivity extends ComponentActivity {
         super.onResume();
         acordarTela();
         Lembretes.sincronizar(this);
+        receberDaNativa();
         avisarSaude("hcAtualizar");
         avisarSaude("notifSincronizar");
     }
@@ -398,20 +436,7 @@ public class MainActivity extends ComponentActivity {
 
     private final class Notif {
         @JavascriptInterface public void salvar(String json) {
-            try {
-                JSONObject o = new JSONObject(json == null ? "{}" : json);
-                android.content.SharedPreferences.Editor e = Lembretes.prefs(MainActivity.this).edit();
-                for (String k : new String[]{"bebidas", "atencao", "backup", "ciclo", "remedios", "consultas"})
-                    if (o.has(k)) e.putBoolean(k, o.optBoolean(k));
-                for (String k : new String[]{"inicio", "fim", "horaAtencao"})
-                    if (o.has(k)) e.putInt(k, o.optInt(k));
-                if (o.has("horarios")) {
-                    Object horarios = o.opt("horarios");
-                    e.putString("horarios", horarios == null ? "{}" : horarios.toString());
-                }
-                e.apply();
-                Lembretes.aplicar(MainActivity.this);
-            } catch (Exception ignored) {}
+            Lembretes.salvarDoApp(MainActivity.this, json);
         }
 
         @JavascriptInterface public void definirAgua(String dia, int ml, int meta, int rev) {
