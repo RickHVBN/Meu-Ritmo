@@ -18,8 +18,8 @@ android {
         applicationId 'com.meuritmo.app'
         minSdk 26
         targetSdk 35
-        versionCode 1105045
-        versionName '0.1.105.51'
+        versionCode 1105046
+        versionName '0.1.105.52'
     }
 
     signingConfigs {
