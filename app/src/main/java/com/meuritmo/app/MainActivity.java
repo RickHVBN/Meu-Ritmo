@@ -54,6 +54,7 @@ public class MainActivity extends ComponentActivity {
     private SaudeConnect saude;
     private DadosDisco dados;
     private volatile String leituraJson = "";
+    private volatile String parcialJson = "";
     private final ActivityResultLauncher<Set<String>> pedirSaude = registerForActivityResult(SaudeConnect.contrato(), ok -> avisarSaude("hcDepoisPermissao"));
 
     @Override
@@ -87,12 +88,21 @@ public class MainActivity extends ComponentActivity {
         web.addJavascriptInterface(new App(), "AndroidApp");
         dados = new DadosDisco(this);
         web.addJavascriptInterface(dados, "AndroidDados");
+        web.addJavascriptInterface(new Erro(), "AndroidErro");
         web.setSaveEnabled(false);
         saude = new SaudeConnect(this);
         saude.definirAndamento(msg -> {
             if (web == null || msg == null) return;
             String js = "window.hcProgresso&&window.hcProgresso(" + JSONObject.quote(msg) + ")";
             web.post(() -> web.evaluateJavascript(js, null));
+        });
+        saude.definirParcial(json -> {
+            parcialJson = json == null ? "{}" : json;
+            if (web != null) web.post(() -> {
+                try { web.evaluateJavascript("window.hcParcialArquivo&&window.hcParcialArquivo()", null); }
+                catch (Throwable ignored) {}
+            });
+            return kotlin.Unit.INSTANCE;
         });
         web.setWebChromeClient(new WebChromeClient() {
             @Override
@@ -157,7 +167,7 @@ public class MainActivity extends ComponentActivity {
         Lembretes.aplicar(this);
         pedirPermissoes();
         pedirAlarmeExato();
-        String url = "https://appassets.androidplatform.net/assets/www/index.html?v=1105029";
+        String url = "https://appassets.androidplatform.net/assets/www/index.html?v=1105030";
         if (savedInstanceState == null) url += "&abre=1";
         web.loadUrl(url);
     }
@@ -315,6 +325,15 @@ public class MainActivity extends ComponentActivity {
         return n;
     }
 
+    private final class Erro {
+        @JavascriptInterface public String ultimo() {
+            return RegistroErro.ler(MainActivity.this);
+        }
+        @JavascriptInterface public void limpar() {
+            RegistroErro.limpar(MainActivity.this);
+        }
+    }
+
     private final class App {
         @JavascriptInterface public void fechar() {
             runOnUiThread(() -> finishAndRemoveTask());
@@ -359,6 +378,16 @@ public class MainActivity extends ComponentActivity {
 
         @JavascriptInterface public String trechoLeitura(int inicio, int n) {
             String texto = leituraJson;
+            if (texto == null || inicio < 0 || n <= 0 || inicio >= texto.length()) return "";
+            return texto.substring(inicio, Math.min(texto.length(), inicio + n));
+        }
+
+        @JavascriptInterface public int tamanhoParcial() {
+            return parcialJson.length();
+        }
+
+        @JavascriptInterface public String trechoParcial(int inicio, int n) {
+            String texto = parcialJson;
             if (texto == null || inicio < 0 || n <= 0 || inicio >= texto.length()) return "";
             return texto.substring(inicio, Math.min(texto.length(), inicio + n));
         }
