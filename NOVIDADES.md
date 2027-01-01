@@ -1,10 +1,10 @@
-# Meu Ritmo 0.1.105.38
+# Meu Ritmo 0.1.105.39
 
 O APK desta versão ainda não foi gerado.  
 Pacote: `com.meuritmo.app`  
-Código de versão: `1105032`
+Código de versão: `1105033`
 
-O ícone Meu Ritmo continua abrindo a versão atual. O ícone Meu Ritmo nativo abre as primeiras telas em Kotlin: resumo, atividade, sono, treinos e perfil. Essas telas leem os mesmos arquivos do aparelho. A leitura da Conexão Saúde e os lembretes continuam no código que já existia.
+As telas nativas usam o mesmo desenho do Meu Ritmo: fundo, cartões, números grandes, áreas da saúde e a barra de baixo. O ícone Meu Ritmo continua abrindo a versão atual. O ícone Meu Ritmo nativo abre essas telas.
 
 A leitura da Conexão Saúde mostra quantos registros já entraram e salva aos poucos. Os treinos deixam de sumir numa leitura nova. A tela de sono mostra o oxigênio quando há medição na noite. Atividade diária e Treinos ganharam o seletor de dia. Os widgets novos se chamam Sinais, Medidas, Movimento, Nutrição, Atenção plena e Ciclo. Se o app fechar por um erro, a próxima abertura mostra o registro desse erro.
 
@@ -41,6 +41,7 @@ O Broto é o mascote. O desenho dele não muda sem pedido. Ele consulta o que j�
 
 ## Novidades até esta versão
 
+- **0.1.105.39.** As telas nativas voltam ao desenho do Meu Ritmo.
 - **0.1.105.38.** Primeiras telas nativas, com a versão atual ainda no ícone principal.
 - **0.1.105.37.** Telas e widgets da Conexão Saúde mais claros, treinos de todo o período, barra de navegação parada ao puxar a tela e aviso do FreeDroidWarn.
 - **0.1.105.36.** Contador e salvamento durante a leitura, treinos preservados, oxigênio no sono, seletor de dia, nomes dos widgets e tela do último erro.
