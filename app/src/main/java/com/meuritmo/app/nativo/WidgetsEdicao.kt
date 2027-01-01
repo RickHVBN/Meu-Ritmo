@@ -1,12 +1,14 @@
 package com.meuritmo.app.nativo
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -131,22 +133,26 @@ private fun LinhaDeWidget(
             Simbolo(Simbolos.KEYBOARD_ARROW_DOWN, cores.suave, 22.dp, Modifier.rotate(if (aberto) 180f else 0f))
         }
         if (aberto) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Previa(id, false, tamanho == "s", registros, Modifier.weight(1f)) { mudarTamanho("s") }
-                Previa(id, true, tamanho == "w", registros, Modifier.weight(1f)) { mudarTamanho("w") }
-            }
-            if (tamanho == null) {
-                Texto(t("Toque em um formato para adicionar."), Letra.nota, cores.suave, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp))
-            } else {
-                Row(
-                    Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(Modifier.rotate(180f)) { BotaoRedondo(Simbolos.KEYBOARD_ARROW_DOWN, t("Subir") + " " + nome) { if (indice > 0) mover(-1) } }
-                    BotaoRedondo(Simbolos.KEYBOARD_ARROW_DOWN, t("Descer") + " " + nome) { if (indice < total - 1) mover(1) }
-                    Spacer(Modifier.weight(1f))
-                    Texto(t("Remover"), Letra.botao, cores.primario, Modifier.clickable(onClick = remover).padding(12.dp))
+            Column(
+                Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = 8.dp)
+                    .clip(RoundedCornerShape(20.dp)).background(cores.alto).padding(horizontal = 8.dp, vertical = 16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                Previa(id, false, tamanho == "s", registros) { mudarTamanho("s") }
+                Previa(id, true, tamanho == "w", registros) { mudarTamanho("w") }
+                if (tamanho == null) {
+                    Texto(t("Toque em um formato para adicionar."), Letra.nota, cores.suave)
+                } else {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.rotate(180f)) { BotaoRedondo(Simbolos.KEYBOARD_ARROW_DOWN, t("Subir") + " " + nome) { if (indice > 0) mover(-1) } }
+                        BotaoRedondo(Simbolos.KEYBOARD_ARROW_DOWN, t("Descer") + " " + nome) { if (indice < total - 1) mover(1) }
+                        Texto(
+                            t("Remover"), Letra.botao, cores.texto,
+                            Modifier.clip(RoundedCornerShape(22.dp)).background(cores.recipiente).clickable(onClick = remover)
+                                .padding(horizontal = 24.dp, vertical = 12.dp)
+                        )
+                    }
                 }
             }
         }
@@ -154,21 +160,23 @@ private fun LinhaDeWidget(
 }
 
 @Composable
-private fun Previa(id: String, largo: Boolean, marcado: Boolean, registros: Registros, modifier: Modifier, escolher: () -> Unit) {
+private fun Previa(id: String, largo: Boolean, marcado: Boolean, registros: Registros, escolher: () -> Unit) {
     val cores = LocalCores.current
-    Column(modifier.clickable(onClick = escolher), horizontalAlignment = Alignment.CenterHorizontally) {
+    val forma = RoundedCornerShape(32.dp)
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
-            Modifier.fillMaxWidth().height(if (largo) 120.dp else 132.dp)
-                .clip(RoundedCornerShape(20.dp))
-                .background(if (marcado) cores.recipiente else cores.alto)
-                .padding(6.dp)
+            Modifier.then(if (largo) Modifier.fillMaxWidth() else Modifier.width(168.dp))
+                .height(if (largo) 178.dp else 173.dp)
+                .clip(forma)
+                .border(2.dp, if (marcado) cores.primario else cores.alto, forma)
+                .padding(3.dp)
         ) {
-            Widget(
-                Peca(id, largo), registros, registros.ultimoDia,
-                Modifier.fillMaxWidth().height(if (largo) 108.dp else 120.dp),
-                ir = {}
-            )
+            Widget(Peca(id, largo), registros, registros.ultimoDia, Modifier.fillMaxSize(), ir = {})
+            Box(Modifier.fillMaxSize().clickable(onClick = escolher))
         }
-        Texto((if (marcado) "✓ " else "") + t(if (largo) "Retangular" else "Quadrado"), Letra.nota, if (marcado) cores.primario else cores.suave, Modifier.padding(top = 6.dp))
+        Texto(
+            (if (marcado) "✓ " else "") + t(if (largo) "Retangular" else "Quadrado"),
+            Letra.nota, if (marcado) cores.primario else cores.suave, Modifier.padding(top = 6.dp)
+        )
     }
 }
