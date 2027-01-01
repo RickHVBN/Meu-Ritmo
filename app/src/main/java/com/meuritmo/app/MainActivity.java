@@ -153,7 +153,7 @@ public class MainActivity extends ComponentActivity {
         Lembretes.aplicar(this);
         pedirPermissoes();
         pedirAlarmeExato();
-        String url = "https://appassets.androidplatform.net/assets/www/index.html?v=1105022";
+        String url = "https://appassets.androidplatform.net/assets/www/index.html?v=1105023";
         if (savedInstanceState == null) url += "&abre=1";
         web.loadUrl(url);
     }
@@ -325,7 +325,7 @@ public class MainActivity extends ComponentActivity {
 
         @JavascriptInterface public void pedir() {
             runOnUiThread(() -> {
-                try { pedirSaude.launch(SaudeConnect.PEDIR); }
+                try { pedirSaude.launch(SaudeConnect.permissoes(MainActivity.this)); }
                 catch (Exception e) {
                     try { pedirSaude.launch(SaudeConnect.SO_DADOS); }
                     catch (Exception e2) { Toast.makeText(MainActivity.this, "Não consegui abrir as permissões da Conexão Saúde.", Toast.LENGTH_LONG).show(); }

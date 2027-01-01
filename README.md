@@ -2,7 +2,7 @@
 
 O Meu Ritmo (`com.meuritmo.app`) é um app pessoal de saúde para Android. Ele mostra, neste celular, o ritmo do dia: passos, movimento, calorias, sono, coração, peso, altura, oxigênio, água e os lembretes que a própria pessoa configurou.
 
-A versão de partida deste repositório é 0.1.105.28 (versionCode 1105022).
+A versão de partida deste repositório é 0.1.105.29 (versionCode 1105023).
 
 ## O que ele faz
 
@@ -19,12 +19,16 @@ O app lê pelas permissões que pede, pela Conexão Saúde e pelos arquivos que 
 
 Na Conexão Saúde, e só se a pessoa conceder cada uma, o app pode ler:
 
-- passos, distância, exercícios e andares
-- calorias ativas e calorias totais
+- acompanhamento do ciclo: atividade sexual, escape, menstruação, muco cervical e teste de ovulação
+- atividade: andares, calorias, distância, exercícios, elevação, cadeira de rodas, passos, planos de treino, potência, trajeto, velocidade e VO₂ máx.
+- bem-estar: mindfulness
+- medidas corporais: água corporal, altura, gordura, massa magra, massa óssea, peso e taxa metabólica basal
+- nutrição e hidratação
+- sinais vitais: frequência cardíaca, repouso, glicemia, pressão, ritmo respiratório, oxigênio, temperatura corporal, temperatura basal, temperatura da pele e variabilidade
 - sono
-- frequência cardíaca, frequência em repouso e variabilidade
-- peso, altura, hidratação e saturação de oxigênio
-- histórico e, se a pessoa permitir, leitura em segundo plano
+- dados anteriores, leitura em segundo plano e trajeto do exercício, se a pessoa permitir
+
+Os tipos que ainda não têm tela ficam guardados neste aparelho, na cópia local da leitura.
 
 A leitura da Conexão Saúde acontece neste celular. Esta versão não envia de volta para a Conexão Saúde o que a pessoa registra no Meu Ritmo.
 

@@ -1,8 +1,10 @@
-# Meu Ritmo 0.1.105.28
+# Meu Ritmo 0.1.105.29
 
 O APK desta versão ainda não foi gerado.  
 Pacote: `com.meuritmo.app`  
-Código de versão: `1105022`
+Código de versão: `1105023`
+
+A Conexão Saúde passa a pedir e ler todos os tipos da lista do aparelho, inclusive os que o app ainda não mostra em tela. O acesso adicional passa a incluir dados anteriores, leitura em segundo plano e trajeto do exercício.
 
 A água volta para a notificação ao vivo durante o horário dos lembretes. Escolher um horário deixa de travar a tela. A leitura da Conexão Saúde atualiza o app sem reiniciar. Oxigênio e batimentos do sono entram nos gráficos que a tela de sono já tem. A abertura não pula com o toque e segue em movimento enquanto o app carrega. O treino passa a mostrar distância, calorias, passos e batimentos quando esses registros existem. A Conexão Saúde não oferece estresse: essa nota continua vindo do arquivo do Samsung Health.
 
@@ -15,7 +17,7 @@ O Meu Ritmo é um painel pessoal de saúde. A tela abre neste aparelho, sem cont
 - **Resumo.** Atividade, sono, vitais, mente e nutrição, com cartões do dia.
 - **Atividade diária.** Passos, minutos e calorias contra a meta, em anéis. Não tem seletor de data: mostra o dia atual.
 - **Sono, coração, peso e o restante dos vitais.** Preenchidos quando a Conexão Saúde entrega esses registros.
-- **Conexão Saúde.** O app só lê. Pede passos, distância, exercício, andares, calorias ativas e totais, sono, frequência cardíaca, frequência em repouso, variabilidade, peso, altura, hidratação e oxigênio. Com acesso aos dados anteriores, lê o histórico disponível. Sem isso, fica em 30 dias. Não escreve de volta na Conexão Saúde.
+- **Conexão Saúde.** O app só lê. Pede todos os tipos da lista do aparelho, inclusive os que ainda não têm tela. Com acesso aos dados anteriores, lê o histórico disponível. Sem isso, fica em 30 dias. A leitura em segundo plano e o trajeto do exercício entram no acesso adicional. Não escreve de volta na Conexão Saúde.
 - **Importar.** Dá para trazer um arquivo do Samsung Health, do Zepp Life ou do OpenVitals. A prévia mostra o que vem no arquivo e só grava depois da confirmação. Dia que já existe não é reescrito.
 - **Metas, recordes e tendências.** O Broto resume o período no próprio aparelho. As falas saem de regras locais. Nada disso é enviado para fora.
 - **Mente.** Respiração guiada e um check-in de humor. Não há meditação. Não diagnostica.
@@ -31,6 +33,7 @@ O Broto é o mascote. O desenho dele não muda sem pedido. Ele consulta o que j�
 
 ## Novidades até esta versão
 
+- **0.1.105.29.** Leitura de todos os tipos da Conexão Saúde e ajuste do acesso adicional.
 - **0.1.105.28.** Notificação ao vivo da água, horário sem travar, leitura da Conexão Saúde sem reiniciar, gráficos de sono já existentes, abertura sem pulo e dados do treino.
 - **0.1.105.27.** Beta estável pública. Lembretes no horário marcado, categorias de notificação iguais no app e no Android, volta do segundo plano sem tela roxa, esmaecimento entre telas, e dados de sono, passos por minuto e exercícios vindos da Conexão Saúde.
 - **0.1.105.26.** Termos e privacidade na primeira abertura, com opção de concordar ou de discordar e fechar o app. Política e licença em Sobre o app. Boas-vindas mais simples, com nome e sobrenome, saudação animada e agradecimento com o link do Telegram. Notificações redesenhadas. Água, atenção plena, medicamentos e consultas aceitam um ou mais horários. Ajustes agrupados em blocos, com Notificações em Geral.
@@ -45,4 +48,4 @@ O Broto é o mascote. O desenho dele não muda sem pedido. Ele consulta o que j�
 - **0.1.101.4.** Conexão Saúde nos Ajustes.
 - **0.1.100.4.** Primeira versão em APK.
 
-Para instalar por cima, use um `versionCode` maior que o que já está no celular. Esta build é a `1105022`. A assinatura tem de ser a mesma chave de sempre, que não está no Git.
+Para instalar por cima, use um `versionCode` maior que o que já está no celular. Esta build é a `1105023`. A assinatura tem de ser a mesma chave de sempre, que não está no Git.
