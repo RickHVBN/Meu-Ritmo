@@ -110,11 +110,18 @@ internal fun semanaDeDomingo(dia: String): List<String> {
     return (0..6).map { inicio.plusDays(it.toLong()).toString() }
 }
 
-internal fun letraDoDia(dia: String): String = data(dia)?.let { "STQQSSD"[it.dayOfWeek.value - 1].toString() } ?: ""
+internal fun letraDoDia(dia: String): String = data(dia)?.let {
+    val letras = when (Idioma.codigo()) {
+        "en" -> "MTWTFSS"
+        "es" -> "LMXJVSD"
+        else -> "STQQSSD"
+    }
+    letras[it.dayOfWeek.value - 1].toString()
+} ?: ""
 
 internal fun num(valor: Double?, casas: Int = 0): String {
     if (valor == null || valor.isNaN() || valor.isInfinite()) return "–"
-    val formato = NumberFormat.getNumberInstance(Locale("pt", "BR"))
+    val formato = NumberFormat.getNumberInstance(Idioma.locale())
     formato.maximumFractionDigits = casas
     return formato.format(valor)
 }

@@ -83,7 +83,7 @@
         <activity
             android:name=".nativo.NativoActivity"
             android:exported="true"
-            android:label="Meu Ritmo nativo"
+            android:label="@string/nativo_nome"
             android:theme="@style/App">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>

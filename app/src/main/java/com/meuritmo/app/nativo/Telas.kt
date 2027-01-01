@@ -44,7 +44,7 @@ import kotlin.math.sin
 @Composable
 internal fun AtividadeDoDia(registros: Registros, dia: String, verTreinos: () -> Unit) {
     val cores = LocalCores.current
-    val itens = listOf(Triple("steps", "Passos", cores.primario), Triple("min", "Tempo ativo", cores.terciario), Triple("kcal", "Calorias ativas", cores.primario))
+    val itens = listOf(Triple("steps", t("Passos"), cores.primario), Triple("min", t("Tempo ativo"), cores.terciario), Triple("kcal", t("Calorias ativas"), cores.primario))
     val unidades = mapOf("steps" to "", "min" to " min", "kcal" to " kcal")
     Cartao {
         Aneis(
@@ -68,20 +68,20 @@ internal fun AtividadeDoDia(registros: Registros, dia: String, verTreinos: () ->
                 ) {
                     Texto(nome, Letra(12f, 20f, 600), linhas = 1)
                     Texto(num(registros.valor(chave, dia)), Letra(28f, 36f, 800), modifier = Modifier.padding(vertical = 2.dp))
-                    Texto("de ${num(registros.meta(chave))}${unidades[chave]}", Letra.nota, cores.suave, linhas = 1)
+                    Texto(t("de %s", "${num(registros.meta(chave))}${unidades[chave]}"), Letra.nota, cores.suave, linhas = 1)
                 }
             }
         }
-        LinhaDeValor("Distância", "${num(registros.valor("km", dia), 1)} km")
+        LinhaDeValor(t("Distância"), "${num(registros.valor("km", dia), 1)} km")
     }
     Spacer(Modifier.height(10.dp))
     val doDia = registros.treinos.filter { it.optString(0) == dia }
     Cartao {
-        Texto("Treinos do dia", Letra.cartao)
-        if (doDia.isEmpty()) Texto("Nenhum treino nesta data.", Letra.nota, cores.suave)
+        Texto(t("Treinos do dia"), Letra.cartao)
+        if (doDia.isEmpty()) Texto(t("Nenhum treino nesta data."), Letra.nota, cores.suave)
         else doDia.forEach { LinhaDeValor(it.optString(1), medidaDoTreino(it)) }
         Spacer(Modifier.height(8.dp))
-        BotaoTonal("Ver tudo", onClick = verTreinos)
+        BotaoTonal(t("Ver tudo"), onClick = verTreinos)
     }
 }
 
@@ -107,19 +107,19 @@ internal fun TopoDosTreinos(registros: Registros, dia: String, todoPeriodo: Bool
     val semana = seteDias(dia)
     val recentes = registros.treinos.filter { it.optString(0) in semana }
     Cartao(cor = cores.tingido(cores.terciario)) {
-        Texto("Últimos 7 dias", Letra.nota, cores.suave)
+        Texto(t("Últimos 7 dias"), Letra.nota, cores.suave)
         Texto(tempoCurto(recentes.sumOf { it.optDouble(2, 0.0) }.roundToInt()), Letra.numero(32f).copy(peso = 850, largura = 115f), modifier = Modifier.padding(top = 8.dp))
-        Texto("${recentes.size} ${if (recentes.size == 1) "treino" else "treinos"}", Letra.nota, cores.suave)
+        Texto("${recentes.size} ${if (recentes.size == 1) t("treino") else t("treinos")}", Letra.nota, cores.suave)
     }
     Spacer(Modifier.height(14.dp))
-    Escolha(listOf("Todo o período", "Só este dia"), if (todoPeriodo) 0 else 1) { mudar(it == 0) }
+    Escolha(listOf(t("Todo o período"), t("Só este dia")), if (todoPeriodo) 0 else 1) { mudar(it == 0) }
     Texto(
-        if (todoPeriodo) "$quantos treinos" else "$quantos treinos em ${dataCompleta(dia)}",
+        if (todoPeriodo) t("%d treinos", quantos) else t("%d treinos em %s", quantos, dataCompleta(dia)),
         Letra.nota, cores.suave, Modifier.padding(start = 4.dp, top = 10.dp)
     )
     if (quantos == 0) {
         Spacer(Modifier.height(10.dp))
-        Aviso("Nenhum treino neste recorte.")
+        Aviso(t("Nenhum treino neste recorte."))
     }
 }
 
@@ -182,27 +182,27 @@ internal fun Sono(registros: Registros, dia: String) {
     val cores = LocalCores.current
     val horas = registros.valor("sleep", dia)
     val noite = registros.noite(dia)
-    if (horas == null && noite == null) Aviso("Sem sono registrado nesta data.")
+    if (horas == null && noite == null) Aviso(t("Sem sono registrado nesta data."))
     else Cartao(cor = cores.recipiente, forma = RoundedCornerShape(32.dp)) {
         Texto(horas?.let { duracao((it * 60).roundToInt()) } ?: "–", Letra.numero(44f), cores.sobreRecipiente)
-        if (noite != null) Texto("${relogio(noite.inicio)} às ${relogio(noite.inicio + noite.duracao)}", Letra.apoio, cores.sobreRecipiente)
+        if (noite != null) Texto(t("%s às %s", relogio(noite.inicio), relogio(noite.inicio + noite.duracao)), Letra.apoio, cores.sobreRecipiente)
         if (horas != null && registros.meta("sleep") > 0) {
-            Texto("${(horas / registros.meta("sleep") * 100).roundToInt()}% da meta", Letra.botao, cores.primario, Modifier.padding(top = 8.dp))
+            Texto(t("%d%% da meta", (horas / registros.meta("sleep") * 100).roundToInt()), Letra.botao, cores.primario, Modifier.padding(top = 8.dp))
         }
     }
     if (noite != null && noite.fases.isNotEmpty() && noite.duracao > 0) {
         Spacer(Modifier.height(10.dp))
         Cartao {
-            Texto("Fases do sono", Letra.cartao)
+            Texto(t("Fases do sono"), Letra.cartao)
             Texto(
                 buildAnnotatedString {
                     append(duracao(noite.duracao - noite.minutos('a')))
-                    withStyle(SpanStyle(fontSize = 12.sp, color = cores.suave)) { append(" dormindo") }
+                    withStyle(SpanStyle(fontSize = 12.sp, color = cores.suave)) { append(t(" dormindo")) }
                 },
                 Letra.numero(28f)
             )
             Hipnograma(noite, Modifier.fillMaxWidth().padding(vertical = 12.dp).height(96.dp))
-            listOf('a' to "Acordado", 'r' to "REM", 'l' to "Leve", 'd' to "Profundo").forEach { (fase, nome) ->
+            listOf('a' to t("Acordado"), 'r' to "REM", 'l' to t("Leve"), 'd' to t("Profundo")).forEach { (fase, nome) ->
                 val minutos = noite.minutos(fase)
                 val parte = minutos.toFloat() / noite.duracao
                 Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -224,19 +224,19 @@ internal fun Sono(registros: Registros, dia: String) {
     Spacer(Modifier.height(10.dp))
     val oxigenio = registros.valor("spo2", dia)
     Cartao {
-        Texto("Oxigênio no sangue", Letra.cartao)
-        if (oxigenio == null) Texto("Sem medições nesta noite.", Letra.nota, cores.suave)
+        Texto(t("Oxigênio no sangue"), Letra.cartao)
+        if (oxigenio == null) Texto(t("Sem medições nesta noite."), Letra.nota, cores.suave)
         else Texto("${num(oxigenio)}%", Letra.numero(32f))
     }
     Spacer(Modifier.height(10.dp))
     val batimentos = registros.valor("hr", dia)
     Cartao {
-        Texto("Frequência cardíaca", Letra.cartao)
-        if (batimentos == null) Texto("Sem medições nesta noite.", Letra.nota, cores.suave)
+        Texto(t("Frequência cardíaca"), Letra.cartao)
+        if (batimentos == null) Texto(t("Sem medições nesta noite."), Letra.nota, cores.suave)
         else Texto(
             buildAnnotatedString {
                 append(num(batimentos))
-                withStyle(SpanStyle(fontSize = 14.sp)) { append(" bpm média da noite") }
+                withStyle(SpanStyle(fontSize = 14.sp)) { append(t(" bpm média da noite")) }
             },
             Letra.numero(32f), cores.terciario
         )
@@ -254,12 +254,12 @@ private fun SonoDaSemana(registros: Registros, dia: String) {
     val alvo = registros.meta("sleep")
     val topo = maxOf(alvo, conhecidos.maxOrNull() ?: 0.0, 1.0)
     Cartao {
-        Texto("Tempo de sono nos últimos 7 dias", Letra.cartao)
+        Texto(t("Tempo de sono nos últimos 7 dias"), Letra.cartao)
         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Texto(if (conhecidos.isEmpty()) "–" else duracao((conhecidos.average() * 60).roundToInt()), Letra.numero(32f), cores.primario)
             Column(Modifier.padding(bottom = 4.dp)) {
-                Texto("média por noite", Letra.nota, cores.suave)
-                Texto("linha: meta ${num(alvo, 1)} h", Letra.nota, cores.suave)
+                Texto(t("média por noite"), Letra.nota, cores.suave)
+                Texto(t("linha: meta %s h", num(alvo, 1)), Letra.nota, cores.suave)
             }
         }
         Box(Modifier.fillMaxWidth().padding(top = 12.dp).height(120.dp)) {
@@ -286,12 +286,12 @@ internal fun Vitais(registros: Registros, dia: String) {
     val cores = LocalCores.current
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            CartaoVital(registros, dia, "fc", "Frequência cardíaca", "bpm", cores.terciario, Modifier.weight(1f))
-            CartaoVital(registros, dia, "hr", "Batimentos no sono", "bpm", cores.terciario, Modifier.weight(1f))
+            CartaoVital(registros, dia, "fc", t("Frequência cardíaca"), "bpm", cores.terciario, Modifier.weight(1f))
+            CartaoVital(registros, dia, "hr", t("Batimentos no sono"), "bpm", cores.terciario, Modifier.weight(1f))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            CartaoVital(registros, dia, "spo2", "Oxigênio no sangue", "%", cores.primario, Modifier.weight(1f))
-            CartaoVital(registros, dia, "weight", "Peso", "kg", cores.primario, Modifier.weight(1f), 1)
+            CartaoVital(registros, dia, "spo2", t("Oxigênio no sangue"), "%", cores.primario, Modifier.weight(1f))
+            CartaoVital(registros, dia, "weight", t("Peso"), "kg", cores.primario, Modifier.weight(1f), 1)
         }
     }
 }
@@ -303,12 +303,12 @@ private fun CartaoVital(registros: Registros, dia: String, chave: String, titulo
     val atual = registros.valor(chave, dia)
     val anteriores = serie.dropLast(1).map { it.second }
     val comparacao = when {
-        atual == null -> "Sem registro"
-        anteriores.isEmpty() -> "Primeiro registro"
+        atual == null -> t("Sem registro")
+        anteriores.isEmpty() -> t("Primeiro registro")
         else -> {
             val diferenca = atual - anteriores.average()
-            if (abs(diferenca) < if (casas > 0) 0.05 else 0.5) "Na sua média"
-            else "${if (diferenca > 0) "↑" else "↓"} ${num(abs(diferenca), casas)} ${if (diferenca > 0) "acima" else "abaixo"}"
+            if (abs(diferenca) < if (casas > 0) 0.05 else 0.5) t("Na sua média")
+            else "${if (diferenca > 0) "↑" else "↓"} ${num(abs(diferenca), casas)} ${if (diferenca > 0) t("acima") else t("abaixo")}"
         }
     }
     Column(
@@ -343,7 +343,7 @@ internal fun Nutricao(registros: Registros, dia: String, agua: (Int) -> Unit) {
     val alvo = registros.metaAgua()
     val parte = if (alvo > 0) bebida.toFloat() / alvo else 0f
     Cartao {
-        Texto("Hidratação", Letra.cartao, modifier = Modifier.padding(top = 8.dp, bottom = 16.dp))
+        Texto(t("Hidratação"), Letra.cartao, modifier = Modifier.padding(top = 8.dp, bottom = 16.dp))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(132.dp, 172.dp), contentAlignment = Alignment.BottomCenter) {
                 Gota(parte, cores.primario, Modifier.fillMaxSize())
@@ -354,9 +354,9 @@ internal fun Nutricao(registros: Registros, dia: String, agua: (Int) -> Unit) {
             }
             Column(Modifier.weight(1f).padding(start = 20.dp)) {
                 Texto(num(bebida.toDouble()), Letra(57f, 60f, 850), cores.primario)
-                Texto("ml hoje", cor = cores.sobreRecipiente)
+                Texto(t("ml hoje"), cor = cores.sobreRecipiente)
                 Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Texto("Meta", cor = cores.sobreRecipiente)
+                    Texto(t("Meta"), cor = cores.sobreRecipiente)
                     Spacer(Modifier.width(8.dp))
                     Texto(
                         "${num(alvo.toDouble())} ml", Letra.corpo.copy(peso = 700), cores.sobreRecipiente,
@@ -367,15 +367,15 @@ internal fun Nutricao(registros: Registros, dia: String, agua: (Int) -> Unit) {
             }
         }
         Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            BotaoTonal("Copo", Modifier.weight(1f), "200 ml", Simbolos.MAIS) { agua(200) }
-            BotaoTonal("Garrafa", Modifier.weight(1f), "500 ml", Simbolos.MAIS) { agua(500) }
+            BotaoTonal(t("Copo"), Modifier.weight(1f), "200 ml", Simbolos.MAIS) { agua(200) }
+            BotaoTonal(t("Garrafa"), Modifier.weight(1f), "500 ml", Simbolos.MAIS) { agua(500) }
         }
     }
     val dias = registros.diasComAgua().take(5)
     if (dias.isNotEmpty()) {
         Spacer(Modifier.height(10.dp))
         Cartao {
-            Texto("Últimos registros", Letra.cartao)
+            Texto(t("Últimos registros"), Letra.cartao)
             dias.forEachIndexed { i, d ->
                 Row(Modifier.fillMaxWidth().padding(vertical = 11.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                     Texto(dataCompleta(d))
@@ -393,7 +393,7 @@ internal fun Nutricao(registros: Registros, dia: String, agua: (Int) -> Unit) {
     Spacer(Modifier.height(10.dp))
     Cartao {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Texto("Gasto de energia", Letra.cartao)
+            Texto(t("Gasto de energia"), Letra.cartao)
             Texto(dataCompleta(dia), Letra.nota, cores.suave)
         }
         Row(
@@ -404,8 +404,8 @@ internal fun Nutricao(registros: Registros, dia: String, agua: (Int) -> Unit) {
                 Simbolo(Simbolos.CHAMA, cores.sobreRecipiente, 24.dp)
             }
             Column(Modifier.weight(1f).padding(start = 14.dp)) {
-                Texto("Ativas", Letra.botao)
-                Texto("Movimento e exercícios", Letra.nota, cores.suave)
+                Texto(t("Ativas"), Letra.botao)
+                Texto(t("Movimento e exercícios"), Letra.nota, cores.suave)
             }
             Texto(registros.valor("kcal", dia)?.let { "${num(it)} kcal" } ?: "–", Letra.botao)
         }
@@ -418,20 +418,20 @@ private fun Composicao(registros: Registros, dia: String, kg: Double) {
     val imc = registros.imc(kg)
     val adulto = registros.idade(data(dia) ?: LocalDate.now())?.let { it in 20..59 } == true
     val classe = if (imc == null || !adulto) null else when {
-        imc < 18.5 -> "Baixo peso" to cores.atencao
-        imc < 25 -> "Peso adequado" to cores.bom
-        imc < 30 -> "Sobrepeso" to cores.atencao
-        else -> "Obesidade" to cores.erro
+        imc < 18.5 -> t("Baixo peso") to cores.atencao
+        imc < 25 -> t("Peso adequado") to cores.bom
+        imc < 30 -> t("Sobrepeso") to cores.atencao
+        else -> t("Obesidade") to cores.erro
     }
     Cartao {
-        Texto("Composição corporal", Letra.cartao)
+        Texto(t("Composição corporal"), Letra.cartao)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Column {
-                Texto("Peso em ${dataCompleta(dia)}", Letra.nota, cores.suave)
+                Texto(t("Peso em %s", dataCompleta(dia)), Letra.nota, cores.suave)
                 Texto("${num(kg, 1)} kg", Letra.numero(32f).copy(largura = 115f))
             }
             if (imc != null) Column(horizontalAlignment = Alignment.End) {
-                Texto("IMC deste peso", Letra.nota, cores.suave)
+                Texto(t("IMC deste peso"), Letra.nota, cores.suave)
                 Texto(num(imc, 1), Letra.numero(32f).copy(largura = 115f), classe?.second ?: cores.texto)
             }
         }
@@ -472,9 +472,9 @@ private fun Gota(parte: Float, cor: Color, modifier: Modifier) {
 internal fun Perfil(registros: Registros) {
     val cores = LocalCores.current
     val perfil = registros.perfil
-    Titulo("Perfil pessoal", Simbolos.PESSOA)
+    Titulo(t("Perfil pessoal"), Simbolos.PESSOA)
     if (perfil.length() == 0) {
-        Aviso("O perfil aparece depois que o Meu Ritmo abrir uma vez.")
+        Aviso(t("O perfil aparece depois que o Meu Ritmo abrir uma vez."))
         return
     }
     val nome = perfil.optString("nome")
@@ -488,14 +488,14 @@ internal fun Perfil(registros: Registros) {
             Texto(nome.take(1).uppercase().ifEmpty { "?" }, Letra(57f, 64f, 800), cores.sobrePrimario)
         }
         Texto(nome.ifBlank { "–" }, Letra(32f, 37f, 850), modifier = Modifier.padding(top = 14.dp), alinhar = TextAlign.Center)
-        registros.idade()?.let { Texto("$it anos", Letra(14f, 20f, 400)) }
+        registros.idade()?.let { Texto(t("%d anos", it), Letra(14f, 20f, 400)) }
     }
     Spacer(Modifier.height(8.dp))
     val peso = registros.ultimos("weight", LocalDate.now().toString(), 1).lastOrNull()
     val imc = peso?.let { registros.imc(it.second) }
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Dado("Peso", num(peso?.second, 1), "kg", peso?.let { diaMes(it.first) }.orEmpty(), RoundedCornerShape(12.dp, 12.dp, 12.dp, 28.dp), Modifier.weight(1f))
-        Dado("Altura", num(registros.altura()), "cm", "informada", RoundedCornerShape(12.dp), Modifier.weight(1f))
+        Dado(t("Peso"), num(peso?.second, 1), "kg", peso?.let { diaMes(it.first) }.orEmpty(), RoundedCornerShape(12.dp, 12.dp, 12.dp, 28.dp), Modifier.weight(1f))
+        Dado(t("Altura"), num(registros.altura()), "cm", t("informada"), RoundedCornerShape(12.dp), Modifier.weight(1f))
         Dado("IMC", num(imc, 1), "", "kg/m²", RoundedCornerShape(12.dp, 12.dp, 28.dp, 12.dp), Modifier.weight(1f))
     }
 }
@@ -517,15 +517,22 @@ private fun Dado(nome: String, valor: String, unidade: String, apoio: String, fo
 }
 
 @Composable
-internal fun Ajustes(registros: Registros, ler: () -> Unit) {
+internal fun Ajustes(registros: Registros, ler: () -> Unit, mudarIdioma: (String) -> Unit) {
     val cores = LocalCores.current
-    Titulo("Ajustes")
-    Texto("Seus dados", Letra(14f, 20f, 500, 110f, 100f), cores.primario, Modifier.padding(start = 16.dp, bottom = 8.dp))
-    ItemLista(Simbolos.CONEXAO, cores.circuloConexao, "Conexão Saúde", "Ler passos, sono, coração e peso", cantoDeGrupo(0, 1), ler)
+    Titulo(t("Ajustes"))
+    Texto(t("Seus dados"), Letra(14f, 20f, 500, 110f, 100f), cores.primario, Modifier.padding(start = 16.dp, bottom = 8.dp))
+    ItemLista(Simbolos.CONEXAO, cores.circuloConexao, t("Conexão Saúde"), t("Ler passos, sono, coração e peso"), cantoDeGrupo(0, 1), ler)
+    Spacer(Modifier.height(16.dp))
+    Texto(t("Idioma"), Letra(14f, 20f, 500, 110f, 100f), cores.primario, Modifier.padding(start = 16.dp, bottom = 8.dp))
+    val opcoes = listOf("sistema" to t("Seguir o celular"), "pt" to t("Português"), "en" to "English", "es" to "Español")
+    opcoes.forEachIndexed { i, (codigo, nome) ->
+        ItemLista(Simbolos.AJUSTES, cores.recipiente, nome, if (Idioma.escolha == codigo) "✓" else "", cantoDeGrupo(i, opcoes.size)) { mudarIdioma(codigo) }
+        Spacer(Modifier.height(3.dp))
+    }
     val regs = registros.estado.optJSONObject("hc")?.optInt("regs") ?: 0
     Texto(
-        if (regs > 0) "Última leitura: ${num(regs.toDouble())} registros. Os lembretes continuam os mesmos."
-        else "Os registros ficam neste aparelho. Os lembretes continuam os mesmos.",
+        if (regs > 0) t("Última leitura: %s registros. Os lembretes continuam os mesmos.", num(regs.toDouble()))
+        else t("Os registros ficam neste aparelho. Os lembretes continuam os mesmos."),
         Letra.nota, cores.suave, Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp)
     )
 }

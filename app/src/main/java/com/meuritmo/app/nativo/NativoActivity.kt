@@ -53,6 +53,7 @@ class NativoActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         FreeDroidWarn.showWarningOnUpgrade(this, BuildConfig.VERSION_CODE)
+        Idioma.iniciar(this)
         val escuro = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
         val fundo = if (escuro) 0xFF141218.toInt() else 0xFFFEF7FF.toInt()
         window.statusBarColor = fundo
@@ -72,7 +73,8 @@ class NativoActivity : ComponentActivity() {
                     recarregar = recarrega
                     progresso = aviso
                 },
-                ler = { pedirLeitura() }
+                ler = { pedirLeitura() },
+                mudarIdioma = { Idioma.definir(this, it) }
             )
         }
     }
@@ -87,7 +89,7 @@ class NativoActivity : ComponentActivity() {
         Thread {
             val estado = try { JSONObject(SaudeConnect(this).estadoBloqueante()) } catch (_: Exception) { JSONObject() }
             if (estado.optString("disponivel") != "sim") {
-                runOnUiThread { progresso?.invoke("A Conexão Saúde não está disponível neste aparelho.") }
+                runOnUiThread { progresso?.invoke(t("A Conexão Saúde não está disponível neste aparelho.")) }
                 return@Thread
             }
             val concedidas = mutableSetOf<String>()
@@ -100,7 +102,7 @@ class NativoActivity : ComponentActivity() {
                     try { pedirSaude.launch(SaudeConnect.permissoes(this)) }
                     catch (_: Exception) {
                         try { pedirSaude.launch(SaudeConnect.SO_DADOS) }
-                        catch (_: Exception) { progresso?.invoke("Não consegui abrir as permissões da Conexão Saúde.") }
+                        catch (_: Exception) { progresso?.invoke(t("Não consegui abrir as permissões da Conexão Saúde.")) }
                     }
                 } else iniciarLeitura()
             }
@@ -110,10 +112,10 @@ class NativoActivity : ComponentActivity() {
     private fun iniciarLeitura() {
         if (lendo) return
         lendo = true
-        progresso?.invoke("Procurando o início do histórico…")
+        progresso?.invoke(t("Procurando o início do histórico…"))
         Thread {
             val saude = SaudeConnect(this)
-            saude.definirAndamento { msg -> runOnUiThread { progresso?.invoke(msg) } }
+            saude.definirAndamento { msg -> runOnUiThread { progresso?.invoke(traduzirAndamento(msg)) } }
             saude.definirParcial { json ->
                 val aviso = dados.aplicarLeitura(json)
                 runOnUiThread {
@@ -135,7 +137,8 @@ class NativoActivity : ComponentActivity() {
 }
 
 @Composable
-private fun TelaNativa(dados: DadosNativos, escuro: Boolean, ligar: (() -> Unit, (String) -> Unit) -> Unit, ler: () -> Unit) {
+private fun TelaNativa(dados: DadosNativos, escuro: Boolean, ligar: (() -> Unit, (String) -> Unit) -> Unit, ler: () -> Unit, mudarIdioma: (String) -> Unit) {
+    val idioma = Idioma.escolha
     val cores = if (escuro) coresEscuras else coresClaras
     var aba by remember { mutableStateOf("home") }
     var area by remember { mutableStateOf<String?>(null) }
@@ -182,7 +185,7 @@ private fun TelaNativa(dados: DadosNativos, escuro: Boolean, ligar: (() -> Unit,
 
     CompositionLocalProvider(LocalCores provides cores) {
         Box(Modifier.fillMaxSize().background(cores.fundo).statusBarsPadding().nestedScroll(rolagemDaBarra)) {
-            key(aba, area, treinosAbertos) {
+            key(idioma, aba, area, treinosAbertos) {
                 LazyColumn(
                     Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 20.dp, bottom = 108.dp)
@@ -197,38 +200,38 @@ private fun TelaNativa(dados: DadosNativos, escuro: Boolean, ligar: (() -> Unit,
                             when {
                                 atual == "ativ" -> {
                                     Segmento(treinosAbertos) { treinosAbertos = it }
-                                    Titulo(if (treinosAbertos) "Treinos" else "Atividade diária")
+                                    Titulo(if (treinosAbertos) t("Treinos") else t("Atividade diária"))
                                     SeletorDia(dia, dias) { dia = it }
                                     if (treinosAbertos) TopoDosTreinos(registros, dia, todoPeriodo, treinos.size) { todoPeriodo = it }
                                     else AtividadeDoDia(registros, dia) { treinosAbertos = true }
                                 }
                                 atual == "sono" -> {
-                                    Titulo("Sono")
+                                    Titulo(t("Sono"))
                                     SeletorDia(dia, dias) { dia = it }
                                     Sono(registros, dia)
                                 }
                                 atual == "vitais" -> {
-                                    Titulo("Informações Vitais")
+                                    Titulo(t("Informações Vitais"))
                                     SeletorDia(dia, dias) { dia = it }
                                     Vitais(registros, dia)
                                 }
                                 atual == "mente" -> {
-                                    Titulo("Consciência Plena")
-                                    Aviso("Os registros de atenção plena continuam no ícone Meu Ritmo.")
+                                    Titulo(t("Consciência Plena"))
+                                    Aviso(t("Os registros de atenção plena continuam no ícone Meu Ritmo."))
                                 }
                                 atual == "nutri" -> {
-                                    Titulo("Nutrição")
+                                    Titulo(t("Nutrição"))
                                     Nutricao(registros, dia) { dados.somarAgua(LocalDate.now().toString(), it); recarregar() }
                                 }
                                 aba == "perfil" -> Perfil(registros)
-                                aba == "cfg" -> Ajustes(registros, ler)
+                                aba == "cfg" -> Ajustes(registros, ler, mudarIdioma)
                                 aba == "trend" -> {
-                                    Titulo("Tendências")
-                                    Aviso("Esta tela ainda abre no ícone Meu Ritmo.")
+                                    Titulo(t("Tendências"))
+                                    Aviso(t("Esta tela ainda abre no ícone Meu Ritmo."))
                                 }
                                 aba == "conq" -> {
-                                    Titulo("Metas")
-                                    Aviso("Esta tela ainda abre no ícone Meu Ritmo.")
+                                    Titulo(t("Metas"))
+                                    Aviso(t("Esta tela ainda abre no ícone Meu Ritmo."))
                                 }
                                 else -> Resumo(registros, diaInicial(imp)) { ir("home", it) }
                             }
