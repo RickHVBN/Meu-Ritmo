@@ -19,7 +19,7 @@ O backup feito dentro do app gera um arquivo. O Meu Ritmo não envia esse arquiv
 O app recebe informação da pessoa por estes caminhos, todos no próprio celular:
 
 1. As permissões que a pessoa concede ao Meu Ritmo.
-2. A Conexão Saúde (Health Connect), nos tipos que a pessoa autorizar: passos, distância, exercícios, andares, calorias, sono, frequência cardíaca, frequência em repouso, variabilidade, peso, altura, hidratação e oxigênio, além de histórico e leitura em segundo plano se isso também for permitido.
+2. A Conexão Saúde (Health Connect), nos tipos que a pessoa autorizar, inclusive os que ainda não têm tela no app: acompanhamento do ciclo, atividade, bem-estar, medidas corporais, nutrição, sinais vitais e sono, além de dados anteriores, leitura em segundo plano e trajeto do exercício se isso também for permitido.
 3. Os arquivos que a pessoa escolher importar, do Samsung Health, do Zepp Life ou do OpenVitals.
 4. O que a pessoa anota no próprio app.
 

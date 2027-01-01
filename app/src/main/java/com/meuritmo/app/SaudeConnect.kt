@@ -6,9 +6,38 @@ import android.net.Uri
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.PermissionController
 import androidx.health.connect.client.permission.HealthPermission
+import androidx.health.connect.client.HealthConnectFeatures
 import androidx.health.connect.client.records.ActiveCaloriesBurnedRecord
+import androidx.health.connect.client.records.BasalBodyTemperatureRecord
+import androidx.health.connect.client.records.BasalMetabolicRateRecord
+import androidx.health.connect.client.records.BloodGlucoseRecord
+import androidx.health.connect.client.records.BloodPressureRecord
+import androidx.health.connect.client.records.BodyFatRecord
+import androidx.health.connect.client.records.BodyTemperatureRecord
+import androidx.health.connect.client.records.BodyWaterMassRecord
+import androidx.health.connect.client.records.BoneMassRecord
+import androidx.health.connect.client.records.CervicalMucusRecord
+import androidx.health.connect.client.records.CyclingPedalingCadenceRecord
 import androidx.health.connect.client.records.DistanceRecord
+import androidx.health.connect.client.records.ElevationGainedRecord
+import androidx.health.connect.client.records.ExerciseRouteResult
 import androidx.health.connect.client.records.ExerciseSessionRecord
+import androidx.health.connect.client.records.IntermenstrualBleedingRecord
+import androidx.health.connect.client.records.LeanBodyMassRecord
+import androidx.health.connect.client.records.MenstruationFlowRecord
+import androidx.health.connect.client.records.MenstruationPeriodRecord
+import androidx.health.connect.client.records.MindfulnessSessionRecord
+import androidx.health.connect.client.records.NutritionRecord
+import androidx.health.connect.client.records.OvulationTestRecord
+import androidx.health.connect.client.records.PlannedExerciseSessionRecord
+import androidx.health.connect.client.records.PowerRecord
+import androidx.health.connect.client.records.RespiratoryRateRecord
+import androidx.health.connect.client.records.SexualActivityRecord
+import androidx.health.connect.client.records.SkinTemperatureRecord
+import androidx.health.connect.client.records.SpeedRecord
+import androidx.health.connect.client.records.StepsCadenceRecord
+import androidx.health.connect.client.records.Vo2MaxRecord
+import androidx.health.connect.client.records.WheelchairPushesRecord
 import androidx.health.connect.client.records.FloorsClimbedRecord
 import androidx.health.connect.client.records.HeartRateRecord
 import androidx.health.connect.client.records.HeartRateVariabilityRmssdRecord
@@ -34,6 +63,7 @@ import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 import kotlin.reflect.KClass
 
+@OptIn(androidx.health.connect.client.feature.ExperimentalFeatureAvailabilityApi::class)
 class SaudeConnect(private val context: Context) {
     private val zona = ZoneId.systemDefault()
     private var andamento: ((String) -> Unit)? = null
@@ -58,6 +88,9 @@ class SaudeConnect(private val context: Context) {
             } catch (_: Exception) {}
         }
         o.put("permissoes", perms)
+        val pedir = JSONArray()
+        permissoes(context).forEach { pedir.put(it) }
+        o.put("pedir", pedir)
         o.toString()
     }
 
@@ -361,6 +394,18 @@ class SaudeConnect(private val context: Context) {
             }
             ex.title?.takeIf { it.isNotBlank() }?.let { o.put("titulo", it) }
             val nome = ex.title?.takeIf { it.isNotBlank() } ?: nomeTreino(ex.exerciseType)
+            val rota = ex.exerciseRouteResult
+            if (rota is ExerciseRouteResult.Data) {
+                val pts = rota.exerciseRoute.route
+                if (pts.size > 1) {
+                    val passo = (pts.size / 180).coerceAtLeast(1)
+                    val linha = JSONArray()
+                    pts.forEachIndexed { i, p ->
+                        if (i % passo == 0 || i == pts.lastIndex) linha.put(JSONArray().put(p.latitude).put(p.longitude))
+                    }
+                    o.put("rota", linha)
+                }
+            }
             treinos.put(JSONArray().put(d).put(nome).put(min).put(Math.round(kcalSessao)).put("Conexão Saúde").put(o))
         }
         val minutosDia = mutableMapOf<String, Int>()
@@ -393,6 +438,17 @@ class SaudeConnect(private val context: Context) {
         }
         if (horas.length() > 0) diasJson.put("hora", horas)
 
+        val extra = SaudeOutros(zona).ler(client, granted, inicio, limite) { avisar(it) }
+        regs += extra.second
+        val gps = JSONObject()
+        for (i in 0 until treinos.length()) {
+            val w = treinos.getJSONArray(i)
+            val meta = w.optJSONObject(5) ?: continue
+            val rota = meta.optJSONArray("rota") ?: continue
+            gps.put(w.getString(0) + " " + meta.optString("at"), rota)
+            meta.remove("rota")
+        }
+
         val inicioData = deData
         val fimData = ateData
         val dias = if (inicioData != null && fimData != null) {
@@ -401,6 +457,8 @@ class SaudeConnect(private val context: Context) {
         return JSONObject()
             .put("dias", diasJson)
             .put("treinos", treinos)
+            .put("gps", gps)
+            .put("outros", extra.first)
             .put("agua", JSONObject(agua.mapValues { Math.round(it.value) }))
             .put("altura", altura)
             .put("vfc", Math.round(vfc))
@@ -530,24 +588,75 @@ class SaudeConnect(private val context: Context) {
     companion object {
         private val TIPOS = listOf(
             StepsRecord::class,
+            StepsCadenceRecord::class,
             DistanceRecord::class,
             ExerciseSessionRecord::class,
+            CyclingPedalingCadenceRecord::class,
+            ElevationGainedRecord::class,
+            WheelchairPushesRecord::class,
+            PowerRecord::class,
+            SpeedRecord::class,
+            Vo2MaxRecord::class,
             SleepSessionRecord::class,
             HeartRateRecord::class,
             RestingHeartRateRecord::class,
             HeartRateVariabilityRmssdRecord::class,
+            BloodGlucoseRecord::class,
+            BloodPressureRecord::class,
+            RespiratoryRateRecord::class,
+            BodyTemperatureRecord::class,
+            BasalBodyTemperatureRecord::class,
             WeightRecord::class,
             HeightRecord::class,
+            BodyFatRecord::class,
+            LeanBodyMassRecord::class,
+            BoneMassRecord::class,
+            BodyWaterMassRecord::class,
+            BasalMetabolicRateRecord::class,
             ActiveCaloriesBurnedRecord::class,
             TotalCaloriesBurnedRecord::class,
             FloorsClimbedRecord::class,
             HydrationRecord::class,
-            OxygenSaturationRecord::class
+            NutritionRecord::class,
+            OxygenSaturationRecord::class,
+            SexualActivityRecord::class,
+            MenstruationFlowRecord::class,
+            MenstruationPeriodRecord::class,
+            IntermenstrualBleedingRecord::class,
+            CervicalMucusRecord::class,
+            OvulationTestRecord::class
         )
 
+        private val TIPOS_RECURSO = listOf(
+            MindfulnessSessionRecord::class to HealthConnectFeatures.FEATURE_MINDFULNESS_SESSION,
+            SkinTemperatureRecord::class to HealthConnectFeatures.FEATURE_SKIN_TEMPERATURE,
+            PlannedExerciseSessionRecord::class to HealthConnectFeatures.FEATURE_PLANNED_EXERCISE
+        )
+
+        const val ROTA = "android.permission.health.READ_EXERCISE_ROUTE"
+
+        @JvmStatic
+        fun permissoes(context: Context): Set<String> {
+            val saida = TIPOS.map { HealthPermission.getReadPermission(it) }.toMutableSet()
+            saida.add(ROTA)
+            saida.add(HealthPermission.PERMISSION_READ_HEALTH_DATA_HISTORY)
+            saida.add(HealthPermission.PERMISSION_READ_HEALTH_DATA_IN_BACKGROUND)
+            try {
+                val recursos = HealthConnectClient.getOrCreate(context).features
+                for ((tipo, recurso) in TIPOS_RECURSO) {
+                    if (recursos.getFeatureStatus(recurso) == HealthConnectFeatures.FEATURE_STATUS_AVAILABLE)
+                        saida.add(HealthPermission.getReadPermission(tipo))
+                }
+            } catch (_: Exception) {}
+            return saida
+        }
+
         @JvmField
-        val PEDIR: Set<String> = TIPOS.map { HealthPermission.getReadPermission(it) }.toSet() +
-            "android.permission.health.READ_HEALTH_DATA_HISTORY"
+        val PEDIR: Set<String> = TIPOS.map { HealthPermission.getReadPermission(it) }.toSet() + setOf(
+            ROTA,
+            HealthPermission.PERMISSION_READ_HEALTH_DATA_HISTORY,
+            HealthPermission.PERMISSION_READ_HEALTH_DATA_IN_BACKGROUND
+        )
 
         @JvmField
         val SO_DADOS: Set<String> = TIPOS.map { HealthPermission.getReadPermission(it) }.toSet()
