@@ -170,9 +170,14 @@ private fun CartaoDaMeditacao(fala: String, feita: Boolean, abrir: () -> Unit) {
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Broto("medita", 84.dp, descricao = fala)
-            Texto(fala, Letra(14f, 20f, 500), Color.White, Modifier.weight(1f))
+            Texto(
+                fala, Letra(14f, 20f, 500), Color.White,
+                Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(Color(0x2BFFFFFF)).padding(horizontal = 16.dp, vertical = 10.dp)
+            )
         }
-        Column(Modifier.padding(top = 8.dp)) {
+        Column(
+            Modifier.padding(top = 8.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color(0x1FFFFFFF)).padding(horizontal = 16.dp, vertical = 12.dp)
+        ) {
             Texto(t(if (feita) "Respiração feita" else "Atividade futura"), Letra(14f, 20f, 700), Color.White)
             Texto(t(if (feita) "Toque se quiser fazer de novo." else "Toque para escolher o ritmo."), Letra(14f, 20f, 400), Color.White.copy(alpha = 0.9f))
         }
