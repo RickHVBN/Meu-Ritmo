@@ -350,7 +350,10 @@ class SaudeConnect(private val context: Context) {
         porDia("sleep", sono, 1)
         porDia("weight", peso, 1)
         porDia("spo2", ox.mapValues { it.value.average() }, 0)
-        porDia("fc", fcN.mapValues { (fcSoma[it.key] ?: 0.0) / it.value }, 0)
+        val serie = serieCardiaca(fcAmostra, sonos)
+        porDia("fc", serie.first, 0)
+        if (serie.second.length() > 0) diasJson.put("leit", serie.second)
+        val hrdayJson = serie.third
         porDia("basal", basal, 0)
         porDia("gasto", total, 0)
         if (noite.isNotEmpty()) {
@@ -483,6 +486,7 @@ class SaudeConnect(private val context: Context) {
             .put("dias", diasJson)
             .put("treinos", treinos)
             .put("gps", gps)
+            .put("hrday", hrdayJson)
             .put("outros", extra.first)
             .put("agua", JSONObject(agua.mapValues { Math.round(it.value) }))
             .put("altura", altura)
@@ -538,6 +542,46 @@ class SaudeConnect(private val context: Context) {
             if (!corte.isBefore(fim) || !corte.isAfter(t)) break
             t = corte
         }
+    }
+
+    private fun serieCardiaca(
+        amostras: List<Pair<Instant, Long>>,
+        sonos: List<SleepSessionRecord>
+    ): Triple<Map<String, Double>, JSONObject, JSONObject> {
+        val porDia = mutableMapOf<String, MutableList<Pair<Int, Long>>>()
+        for ((quando, bpm) in amostras) {
+            val z = quando.atZone(zona)
+            val d = z.toLocalDate().toString()
+            val dormindo = sonos.any { !quando.isBefore(it.startTime) && quando.isBefore(it.endTime) }
+            if (dormindo) continue
+            porDia.getOrPut(d) { mutableListOf() }.add((z.hour * 60 + z.minute) to bpm)
+        }
+        val medias = mutableMapOf<String, Double>()
+        val leit = JSONObject()
+        val hrday = JSONObject()
+        val recentes = porDia.keys.sorted().takeLast(14).toSet()
+        for ((d, lista) in porDia) {
+            if (lista.isEmpty()) continue
+            medias[d] = lista.map { it.second }.average()
+            val baldes = Array(96) { mutableListOf<Long>() }
+            for ((min, bpm) in lista) baldes[(min / 15).coerceIn(0, 95)].add(bpm)
+            val valores = lista.map { it.second }
+            hrday.put(
+                d,
+                JSONArray()
+                    .put(valores.minOrNull() ?: 0)
+                    .put(valores.maxOrNull() ?: 0)
+                    .put(baldes.joinToString(",") { b -> if (b.isEmpty()) "" else Math.round(b.average()).toString() })
+            )
+            if (d in recentes) {
+                val linhas = JSONArray()
+                lista.sortedBy { it.first }.forEach { (min, bpm) ->
+                    linhas.put(JSONArray().put(min).put(bpm))
+                }
+                leit.put(d, JSONArray().put("Conexão Saúde").put(linhas))
+            }
+        }
+        return Triple(medias, leit, hrday)
     }
 
     private fun faixas(amostras: List<Pair<Instant, Double>>, ini: Instant, fim: Instant, n: Int = 48): List<Int> {
