@@ -2,4 +2,9 @@
 <resources>
     <color name="splash">#fef7ff</color>
     <color name="icon_bg">#ffdad6</color>
+    <color name="widget_fundo">#F3EDF7</color>
+    <color name="widget_titulo">#49454F</color>
+    <color name="widget_valor">#1D1B20</color>
+    <color name="widget_apoio">#6750A4</color>
 </resources>
+

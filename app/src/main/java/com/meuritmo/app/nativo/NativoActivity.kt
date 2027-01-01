@@ -21,6 +21,7 @@ import com.meuritmo.app.BuildConfig
 import com.meuritmo.app.Lembretes
 import com.meuritmo.app.MainActivity
 import com.meuritmo.app.SaudeConnect
+import com.meuritmo.app.WidgetLeitura
 import org.json.JSONArray
 import org.json.JSONObject
 import org.woheller69.freeDroidWarn.FreeDroidWarn
@@ -96,6 +97,9 @@ class NativoActivity : ComponentActivity() {
         FreeDroidWarn.showWarningOnUpgrade(this, BuildConfig.VERSION_CODE)
         Idioma.iniciar(this)
         dados = DadosNativos(this)
+        Lembretes.canais(this)
+        Lembretes.aplicar(this)
+        WidgetLeitura.atualizarTudo(this)
         pedirSaude = registerForActivityResult(SaudeConnect.contrato()) {
             aoPermitir?.invoke()
             aoPermitir = null
@@ -158,6 +162,8 @@ class NativoActivity : ComponentActivity() {
         super.onResume()
         pausado = false
         versaoDosDados++
+        Lembretes.aplicar(this)
+        WidgetLeitura.atualizarTudo(this)
         if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(!Preferencias(dados.estado()).borraFora)
     }
 

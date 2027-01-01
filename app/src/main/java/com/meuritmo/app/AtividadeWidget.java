@@ -40,8 +40,11 @@ public class AtividadeWidget extends AppWidgetProvider {
                 .putInt("gSteps", Math.max(1, gSteps))
                 .putInt("gMin", Math.max(1, gMin))
                 .putInt("gKcal", Math.max(1, gKcal))
+                .putBoolean("tem", steps > 0 || min > 0 || kcal > 0)
                 .apply();
         publicar(c);
+        BloqueioWidget.publicar(c);
+        CasaWidget.publicar(c);
     }
 
     static void publicar(Context c) {
@@ -62,21 +65,22 @@ public class AtividadeWidget extends AppWidgetProvider {
     static RemoteViews montar(Context c, boolean larga) {
         SharedPreferences p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         boolean hoje = hoje().equals(p.getString("dia", ""));
-        int steps = hoje ? p.getInt("steps", 0) : 0;
-        int min = hoje ? p.getInt("min", 0) : 0;
-        int kcal = hoje ? p.getInt("kcal", 0) : 0;
+        boolean tem = hoje && p.getBoolean("tem", p.getInt("steps", 0) + p.getInt("min", 0) + p.getInt("kcal", 0) > 0);
+        int steps = tem ? p.getInt("steps", 0) : 0;
+        int min = tem ? p.getInt("min", 0) : 0;
+        int kcal = tem ? p.getInt("kcal", 0) : 0;
         int gSteps = Math.max(1, p.getInt("gSteps", 8000));
         int gMin = Math.max(1, p.getInt("gMin", 90));
         int gKcal = Math.max(1, p.getInt("gKcal", 500));
         int layout = larga ? R.layout.widget_atividade_2 : R.layout.widget_atividade_1;
         RemoteViews v = new RemoteViews(c.getPackageName(), layout);
         v.setInt(android.R.id.background, "setBackgroundColor", 0x00000000);
-        v.setImageViewBitmap(R.id.aneis, aneis(steps, min, kcal, gSteps, gMin, gKcal, larga ? 160 : 256));
+        v.setImageViewBitmap(R.id.aneis, aneis(steps, min, kcal, gSteps, gMin, gKcal, larga ? 192 : 288));
         if (larga) {
-            NumberFormat nf = NumberFormat.getIntegerInstance(Locale.forLanguageTag("pt-BR"));
-            v.setTextViewText(R.id.v_passos, nf.format(steps));
-            v.setTextViewText(R.id.v_min, nf.format(min));
-            v.setTextViewText(R.id.v_kcal, nf.format(kcal));
+            NumberFormat nf = NumberFormat.getIntegerInstance(Locale.getDefault());
+            v.setTextViewText(R.id.v_passos, tem ? nf.format(steps) : "–");
+            v.setTextViewText(R.id.v_min, tem ? nf.format(min) : "–");
+            v.setTextViewText(R.id.v_kcal, tem ? nf.format(kcal) : "–");
         }
         Intent abre = new Intent(c, MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
         PendingIntent pi = PendingIntent.getActivity(c, larga ? 21 : 20, abre, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
@@ -89,8 +93,8 @@ public class AtividadeWidget extends AppWidgetProvider {
         Canvas c = new Canvas(bmp);
         float[] pct = {parte(steps, gSteps), parte(min, gMin), parte(kcal, gKcal)};
         int[] cor = {0xFF3ECF8E, 0xFFAAC7FF, 0xFFFF8A9A};
-        float[] raio = {px * 0.40f, px * 0.28f, px * 0.16f};
-        float traco = px * 0.075f;
+        float[] raio = {px * 0.42f, px * 0.29f, px * 0.16f};
+        float traco = px * 0.095f;
         Paint base = new Paint(Paint.ANTI_ALIAS_FLAG);
         base.setStyle(Paint.Style.STROKE);
         base.setStrokeCap(Paint.Cap.ROUND);
@@ -98,13 +102,13 @@ public class AtividadeWidget extends AppWidgetProvider {
         Paint arco = new Paint(base);
         float cx = px / 2f;
         for (int i = 0; i < 3; i++) {
-            base.setColor(0x33FFFFFF);
+            base.setColor(0x55FFFFFF);
             c.drawCircle(cx, cx, raio[i], base);
             if (pct[i] <= 0f) continue;
             arco.setColor(cor[i]);
             float r = raio[i];
             RectF o = new RectF(cx - r, cx - r, cx + r, cx + r);
-            c.drawArc(o, -90f, 360f * pct[i], false, arco);
+            c.drawArc(o, -90f, Math.max(8f, 360f * pct[i]), false, arco);
         }
         return bmp;
     }
