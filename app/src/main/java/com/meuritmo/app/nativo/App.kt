@@ -56,7 +56,8 @@ private fun lerRegistros(dados: DadosNativos) =
 @Composable
 internal fun TelaNativa(
     dados: DadosNativos, versao: Int, aviso: String, pausado: Boolean, sistema: Sistema,
-    aoAtualizar: () -> Unit, somarAgua: (Int) -> Unit, barras: (Boolean, Int) -> Unit
+    aoAtualizar: () -> Unit, somarAgua: (Int) -> Unit, barras: (Boolean, Int) -> Unit,
+    lendoSaude: Boolean = false
 ) {
     val registros = remember(versao) { lerRegistros(dados) }
     val prefs = registros.prefs
@@ -90,14 +91,14 @@ internal fun TelaNativa(
         LocalDensity provides ampliada
     ) {
         if (pausado && prefs.borraFora) Box(Modifier.fillMaxSize().background(cores.fundo))
-        else Navegacao(dados, registros, aviso, sistema, aoAtualizar, somarAgua)
+        else Navegacao(dados, registros, aviso, sistema, aoAtualizar, somarAgua, lendoSaude)
     }
 }
 
 @Composable
 private fun Navegacao(
     dados: DadosNativos, registros: Registros, aviso: String, sistema: Sistema,
-    aoAtualizar: () -> Unit, somarAgua: (Int) -> Unit
+    aoAtualizar: () -> Unit, somarAgua: (Int) -> Unit, lendoSaude: Boolean
 ) {
     val cores = LocalCores.current
     val prefs = registros.prefs
@@ -223,13 +224,13 @@ private fun Navegacao(
                         ) {
                             item {
                                 Column(Modifier.fillMaxWidth().navigationBarsPadding()) {
-                                    if (aviso.isNotEmpty()) Texto(aviso, Letra.nota, cores.suave, Modifier.padding(start = 4.dp, bottom = 8.dp), linhas = 1)
-                                    if (sub.isNotEmpty()) SubTela(sub, registros, sistema, dia, { dia = it }, ::voltar, ::ir, mudarEstado)
+                                    if (sub.isNotEmpty()) SubTela(sub, registros, sistema, dia, { dia = it }, ::voltar, ::ir, mudarEstado, dados, lendoSaude, aviso, aoAtualizar)
                                     else TelaDaAba(
                                         aba, area, registros, sistema, dia, { dia = it }, treinosAbertos,
                                         { if (it) abrirTreinos() else treinosAbertos = false }, todoPeriodo, { todoPeriodo = it },
                                         atividade, { atividade = it }, treinos.size, colunasDoInicio, ::ir, somarAgua, mudarEstado
                                     )
+                                    if (aviso.isNotEmpty() && !lendoSaude && sub != "cfg/conexao") Texto(aviso, Letra.nota, cores.suave, Modifier.padding(start = 4.dp, top = 8.dp), linhas = 3)
                                 }
                             }
                             if (area == "ativ" && treinosAbertos && sub.isEmpty()) itemsIndexed(treinos) { i, treino ->
@@ -260,9 +261,11 @@ private fun Navegacao(
 @Composable
 private fun SubTela(
     sub: String, registros: Registros, sistema: Sistema, dia: String, mudarDia: (String) -> Unit,
-    voltar: () -> Unit, ir: (String) -> Unit, mudarEstado: ((JSONObject) -> Unit) -> Unit
+    voltar: () -> Unit, ir: (String) -> Unit, mudarEstado: ((JSONObject) -> Unit) -> Unit,
+    dados: DadosNativos, lendoSaude: Boolean, andamento: String, aoAtualizar: () -> Unit
 ) {
     when {
+        sub == "widgets" -> EditorDeWidgets(registros, mudarEstado, voltar)
         sub == "pessoais" -> TelaPessoais(registros, voltar, mudarEstado)
         sub == "conquistas" -> TelaConquistas(registros, voltar)
         sub == "saude" -> TelaSaude(registros, voltar, mudarEstado)
@@ -277,7 +280,7 @@ private fun SubTela(
         sub == "mente/resp" -> TelaExercicios(registros, dia, voltar, ir, mudarEstado)
         sub == "mente/livre" -> TelaRitmoLivre(registros, voltar, ir, mudarEstado)
         sub.startsWith("mente/player/") -> TelaRespirar(registros, dia, sub.removePrefix("mente/player/"), voltar, mudarEstado)
-        sub.startsWith("cfg/") -> PaginaDeAjuste(sub.removePrefix("cfg/"), registros, sistema, voltar, mudarEstado, ir)
+        sub.startsWith("cfg/") -> PaginaDeAjuste(sub.removePrefix("cfg/"), registros, sistema, voltar, mudarEstado, ir, lendoSaude, andamento, dados, aoAtualizar)
         else -> Aviso(t("Esta tela ainda abre no ícone Meu Ritmo."))
     }
 }
@@ -300,6 +303,6 @@ private fun TelaDaAba(
         aba == "cfg" -> Ajustes(ir)
         aba == "trend" -> TelaTendencias(registros)
         aba == "conq" -> TelaMetas(registros, dia, mudarDia) { ir("cfg/metas") }
-        else -> Resumo(registros, colunasDoInicio, ir) { sistema.abrirNoApp("broto") }
+        else -> Resumo(registros, colunasDoInicio, ir, { ir("widgets") }) { sistema.abrirNoApp("broto") }
     }
 }

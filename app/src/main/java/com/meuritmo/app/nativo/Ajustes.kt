@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -52,6 +53,7 @@ internal interface Sistema {
     fun restaurarBackup()
     fun mudarIdioma(codigo: String)
     fun tamanhoDosArquivos(): Long
+    fun escolherArquivo(tipos: Array<String>, resposta: (android.net.Uri?, String) -> Unit)
     fun version(): String = BuildConfig.VERSION_NAME
 }
 
@@ -114,7 +116,9 @@ private fun tituloDe(id: String) = gruposDeAjustes.flatMap { it.second }.firstOr
 @Composable
 internal fun PaginaDeAjuste(
     id: String, registros: Registros, sistema: Sistema, voltar: () -> Unit,
-    mudarEstado: ((JSONObject) -> Unit) -> Unit, ir: (String) -> Unit
+    mudarEstado: ((JSONObject) -> Unit) -> Unit, ir: (String) -> Unit,
+    lendoSaude: Boolean = false, andamentoSaude: String = "", dados: DadosNativos? = null,
+    aoImportar: () -> Unit = {}
 ) {
     Colunas(colunas = 1) {
         Inteira {
@@ -133,8 +137,8 @@ internal fun PaginaDeAjuste(
                 "fav" -> Favorita(registros, mudarEstado)
                 "broto" -> AjustesDoBroto(registros, mudarEstado)
                 "privacidade" -> Privacidade(registros, mudarEstado)
-                "conexao" -> Conexao(registros, sistema, mudarEstado)
-                "dados" -> Importar(sistema)
+                "conexao" -> Conexao(registros, sistema, mudarEstado, lendoSaude, andamentoSaude)
+                "dados" -> if (dados != null) ImportarDados(dados, sistema, aoImportar) else Importar(sistema)
                 "backup" -> Backup(sistema)
                 "armaz" -> Armazenamento(registros, sistema)
                 "lembretes" -> Notificacoes(registros, sistema, mudarEstado)
@@ -426,69 +430,163 @@ private fun Privacidade(registros: Registros, mudarEstado: ((JSONObject) -> Unit
 }
 
 private val gruposDaSaude = listOf(
-    "Atividade" to listOf("READ_STEPS" to "Passos", "READ_DISTANCE" to "Distância", "READ_EXERCISE" to "Exercícios", "READ_ACTIVE_CALORIES_BURNED" to "Calorias ativas queimadas", "READ_TOTAL_CALORIES_BURNED" to "Calorias totais queimadas", "READ_FLOORS_CLIMBED" to "Andares subidos"),
-    "Sono" to listOf("READ_SLEEP" to "Sono"),
-    "Sinais vitais" to listOf("READ_HEART_RATE" to "Frequência cardíaca", "READ_RESTING_HEART_RATE" to "Frequência cardíaca em repouso", "READ_OXYGEN_SATURATION" to "Saturação de oxigênio"),
-    "Medidas corporais" to listOf("READ_WEIGHT" to "Peso", "READ_HEIGHT" to "Altura"),
-    "Nutrição" to listOf("READ_HYDRATION" to "Hidratação"),
-    "Acesso adicional" to listOf("READ_HEALTH_DATA_HISTORY" to "Acessar dados anteriores", "READ_HEALTH_DATA_IN_BACKGROUND" to "Acessar todos os dados em segundo plano")
+    Triple("Acompanhamento do ciclo", Simbolos.FAVORITE, listOf("READ_SEXUAL_ACTIVITY" to "Atividade sexual", "READ_INTERMENSTRUAL_BLEEDING" to "Escape", "READ_MENSTRUATION" to "Menstruação", "READ_CERVICAL_MUCUS" to "Muco cervical", "READ_OVULATION_TEST" to "Teste de ovulação")),
+    Triple("Atividade", Simbolos.CORRIDA, listOf("READ_FLOORS_CLIMBED" to "Andares subidos", "READ_ACTIVE_CALORIES_BURNED" to "Calorias ativas queimadas", "READ_TOTAL_CALORIES_BURNED" to "Calorias totais queimadas", "READ_DISTANCE" to "Distância", "READ_EXERCISE" to "Exercícios", "READ_ELEVATION_GAINED" to "Ganho de elevação", "READ_WHEELCHAIR_PUSHES" to "Impulsos na cadeira de rodas", "READ_STEPS" to "Passos", "READ_PLANNED_EXERCISE" to "Planos de treino", "READ_POWER" to "Potência", "READ_EXERCISE_ROUTE" to "Trajeto do exercício", "READ_SPEED" to "Velocidade", "READ_VO2_MAX" to "VO₂ máx.")),
+    Triple("Bem-estar", Simbolos.SELF_IMPROVEMENT, listOf("READ_MINDFULNESS_SESSION" to "Mindfulness")),
+    Triple("Medidas corporais", Simbolos.PESSOA, listOf("READ_BODY_WATER_MASS" to "Água corporal", "READ_HEIGHT" to "Altura", "READ_BODY_FAT" to "Gordura corporal", "READ_LEAN_BODY_MASS" to "Massa corporal magra", "READ_BONE_MASS" to "Massa óssea", "READ_WEIGHT" to "Peso", "READ_BASAL_METABOLIC_RATE" to "Taxa metabólica basal")),
+    Triple("Nutrição", Simbolos.MACA, listOf("READ_HYDRATION" to "Hidratação", "READ_NUTRITION" to "Nutrição")),
+    Triple("Sinais vitais", Simbolos.MONITOR_HEART, listOf("READ_HEART_RATE" to "Frequência cardíaca", "READ_RESTING_HEART_RATE" to "Frequência cardíaca em repouso", "READ_BLOOD_GLUCOSE" to "Glicemia", "READ_BLOOD_PRESSURE" to "Pressão arterial", "READ_RESPIRATORY_RATE" to "Ritmo respiratório", "READ_OXYGEN_SATURATION" to "Saturação de oxigênio", "READ_BODY_TEMPERATURE" to "Temperatura corporal", "READ_BASAL_BODY_TEMPERATURE" to "Temperatura corporal basal", "READ_SKIN_TEMPERATURE" to "Temperatura da pele", "READ_HEART_RATE_VARIABILITY" to "Variabilidade da frequência cardíaca")),
+    Triple("Sono", Simbolos.SONO, listOf("READ_SLEEP" to "Sono")),
+    Triple("Acesso adicional", Simbolos.LOCK, listOf("READ_HEALTH_DATA_HISTORY" to "Acessar dados anteriores", "READ_HEALTH_DATA_IN_BACKGROUND" to "Acessar todos os dados em segundo plano", "READ_EXERCISE_ROUTE" to "Acessar trajetos de exercícios"))
 )
 
 @Composable
-private fun Conexao(registros: Registros, sistema: Sistema, mudarEstado: ((JSONObject) -> Unit) -> Unit) {
+private fun Conexao(
+    registros: Registros, sistema: Sistema, mudarEstado: ((JSONObject) -> Unit) -> Unit,
+    lendo: Boolean, andamento: String
+) {
     val cores = LocalCores.current
     var estado by remember { mutableStateOf<JSONObject?>(null) }
-    LaunchedEffect(registros) { sistema.estadoDaSaude { estado = it } }
+    LaunchedEffect(registros, lendo) { sistema.estadoDaSaude { estado = it } }
     val hc = registros.estado.grupo("hc")
     val ligada = hc.optBoolean("ligado")
     val disponivel = estado?.optString("disponivel") ?: "…"
     val permissoes = estado?.optJSONArray("permissoes")?.let { a -> (0 until a.length()).map { a.optString(it) } }.orEmpty()
     fun tem(s: String) = permissoes.any { it.endsWith(s) }
-    val total = gruposDaSaude.sumOf { it.second.size }
-    val concedidas = gruposDaSaude.sumOf { g -> g.second.count { tem(it.first) } }
+    val total = gruposDaSaude.sumOf { it.third.size }
+    val concedidas = gruposDaSaude.sumOf { g -> g.third.count { tem(it.first) } }
     val falta = disponivel == "nao" || disponivel == "atualizar"
+    val erro = hc.optString("erro")
     val titulo = when {
+        lendo -> "Lendo seus dados"
         falta -> if (disponivel == "nao") "Não instalada" else "Precisa atualizar"
+        erro.isNotEmpty() -> "Não deu para ler"
         !ligada -> "Sincronização pausada"
         estado != null && concedidas == 0 -> "Falta permitir o acesso"
         else -> "Conectado"
     }
     val quando = hc.optLong("quando")
     val regs = hc.optInt("regs")
-    Cartao(cor = cores.recipiente) {
-        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            SeloDeForma(FormaM3.Cookie9, cores.primario, 64.dp) { Simbolo(Simbolos.MONITOR_HEART, cores.sobrePrimario, 28.dp) }
-            Texto(t(titulo), Letra(22f, 28f, 800, 110f, 100f), modifier = Modifier.padding(top = 8.dp))
-            Texto(
-                when {
-                    disponivel == "nao" -> t("A Conexão Saúde não está neste celular. Toque em Gerir acesso para instalar.")
-                    disponivel == "atualizar" -> t("A Conexão Saúde precisa de atualização. Toque em Gerir acesso.")
-                    else -> t("Última leitura: %s", ha(quando)) + if (regs > 0) " · " + t("%s registros", num(regs.toDouble())) else ""
-                },
-                Letra.apoio, cores.suave, alinhar = TextAlign.Center
-            )
-        }
-        BotaoTonal(t("Atualizar agora"), Modifier.fillMaxWidth().padding(top = 12.dp), simbolo = Simbolos.SYNC, preenchido = true) { sistema.lerSaude() }
+    val subtitulo = when {
+        lendo -> andamento.ifEmpty { t("Pode levar alguns minutos. Deixe esta tela aberta.") }
+        disponivel == "nao" -> t("A Conexão Saúde não está neste celular. Toque em Gerir acesso para instalar.")
+        disponivel == "atualizar" -> t("A Conexão Saúde precisa de atualização. Toque em Gerir acesso.")
+        erro.isNotEmpty() -> erro
+        else -> t("Última leitura: %s", ha(quando)) + if (regs > 0) " · " + t("%s registros", num(regs.toDouble())) else ""
     }
-    Espaco()
-    Chave(t("Sincronizar"), t("Atualiza quando você abre o ícone Meu Ritmo"), ligada, cantoDeGrupo(0, 2)) { mudarGrupo(mudarEstado, "hc", "ligado", it) }
-    Espaco(3.dp)
-    ItemLista(Simbolos.OPEN_IN_NEW, cores.circuloConexao, t("Gerir acesso"), t("Abre as permissões da Conexão Saúde"), cantoDeGrupo(1, 2)) { sistema.gerirSaude() }
-    Secao(t("O que o app lê"))
-    Texto(t("%d de %d permissões concedidas", concedidas, total), Letra.nota, cores.suave, Modifier.padding(start = 16.dp, bottom = 6.dp))
-    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        gruposDaSaude.forEachIndexed { i, (grupo, itens) ->
-            val n = itens.count { tem(it.first) }
-            Column(Modifier.fillMaxWidth().clip(cantoDeGrupo(i, gruposDaSaude.size, 20.dp, 4.dp)).background(cores.cartao).padding(16.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Texto(t(grupo), Letra.botao, modifier = Modifier.weight(1f))
-                    Texto(if (n == itens.size) "✓" else t("%d de %d", n, itens.size), Letra.botao, if (n == itens.size) cores.bom else cores.suave)
-                }
-                Texto(itens.joinToString(", ") { t(it.second) }, Letra.nota, cores.suave)
+    val precisaGerir = falta || (!lendo && concedidas == 0 && ligada)
+    Cartao(cor = cores.tingido(cores.primario, 0.18f), forma = RoundedCornerShape(topStart = 36.dp, topEnd = 36.dp, bottomStart = 12.dp, bottomEnd = 12.dp)) {
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            SeloDeForma(FormaM3.Cookie9, if (titulo == "Conectado") cores.primario else cores.recipiente, 88.dp) {
+                Simbolo(if (titulo == "Conectado") Simbolos.CHECK else Simbolos.FAVORITE, if (titulo == "Conectado") cores.sobrePrimario else cores.sobreRecipiente, 36.dp)
+            }
+            Texto(t(titulo), Letra(24f, 30f, 750, 112f, 100f), modifier = Modifier.padding(top = 8.dp))
+            Texto(subtitulo, Letra.apoio, cores.suave, alinhar = TextAlign.Center, modifier = Modifier.padding(top = 4.dp))
+            if (lendo) {
+                Spacer(Modifier.height(12.dp))
+                BarraDeLeitura()
             }
         }
+        BotaoTonal(
+            t(if (lendo) "Lendo…" else if (precisaGerir) "Gerir acesso" else "Atualizar agora"),
+            Modifier.fillMaxWidth().padding(top = 12.dp),
+            simbolo = if (precisaGerir) Simbolos.OPEN_IN_NEW else Simbolos.SYNC,
+            preenchido = true
+        ) { if (!lendo) { if (precisaGerir) sistema.gerirSaude() else sistema.lerSaude() } }
     }
-    Paragrafo(t("A Conexão Saúde não tem um tipo de estresse, então essa nota continua vindo só do arquivo do Samsung Health. O Meu Ritmo só lê e guarda uma cópia neste celular."))
+    Espaco(4.dp)
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        NumeroDaConexao(num(regs.toDouble()), t("registros"), Modifier.weight(1f), inicio = true)
+        NumeroDaConexao("$concedidas/$total", t("permissões concedidas"), Modifier.weight(1f), inicio = false)
+    }
+    Espaco(16.dp)
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Chave(t("Sincronizar"), t("Atualiza quando você abre o app"), ligada, cantoDeGrupo(0, 2, 28.dp, 6.dp)) { mudarGrupo(mudarEstado, "hc", "ligado", it) }
+        ItemLista(Simbolos.OPEN_IN_NEW, cores.circuloConexao, t("Gerir acesso"), t("Abre as permissões da Conexão Saúde"), cantoDeGrupo(1, 2, 28.dp, 6.dp)) { sistema.gerirSaude() }
+    }
+    Secao(t("O que o app lê"))
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        gruposDaSaude.forEachIndexed { i, (grupo, icone, itens) ->
+            GrupoDePermissao(grupo, icone, itens, ::tem, cantoDeGrupo(i, gruposDaSaude.size, 28.dp, 6.dp), grupo == "Acesso adicional")
+        }
+    }
+    Paragrafo(t("A Conexão Saúde não tem um tipo de estresse, então essa nota continua vindo só do arquivo do Samsung Health. O Meu Ritmo só lê e guarda uma cópia neste celular. Nada do que você anota volta para a Conexão Saúde."))
+}
+
+@Composable
+private fun NumeroDaConexao(valor: String, legenda: String, modifier: Modifier, inicio: Boolean) {
+    val cores = LocalCores.current
+    Column(
+        modifier.clip(RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp, bottomStart = if (inicio) 28.dp else 12.dp, bottomEnd = if (inicio) 12.dp else 28.dp))
+            .background(cores.cartao).padding(16.dp)
+    ) {
+        Texto(valor, Letra.numero(28f))
+        Texto(legenda, Letra.nota, cores.suave)
+    }
+}
+
+@Composable
+private fun BarraDeLeitura() {
+    val cores = LocalCores.current
+    val fisica = LocalFisica.current
+    val passo = remember { Animatable(0f) }
+    LaunchedEffect(fisica.ligada) {
+        if (!fisica.ligada) { passo.snapTo(0.4f); return@LaunchedEffect }
+        while (true) {
+            passo.snapTo(0f)
+            passo.animateTo(1f, androidx.compose.animation.core.tween(1300))
+        }
+    }
+    Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(9.dp)).background(cores.primario.copy(alpha = 0.24f))) {
+        Box(
+            Modifier.fillMaxWidth(0.4f).height(8.dp).offset(x = (passo.value * 280).dp)
+                .clip(RoundedCornerShape(9.dp)).background(cores.primario)
+        )
+    }
+}
+
+@Composable
+private fun GrupoDePermissao(
+    grupo: String, icone: String, itens: List<Pair<String, String>>, tem: (String) -> Boolean,
+    forma: androidx.compose.ui.graphics.Shape, nota: Boolean
+) {
+    val cores = LocalCores.current
+    var aberto by remember { mutableStateOf(false) }
+    val n = itens.count { tem(it.first) }
+    val ok = n == itens.size
+    Column(Modifier.fillMaxWidth().clip(forma).background(cores.cartao)) {
+        Row(
+            Modifier.fillMaxWidth().clickable { aberto = !aberto }.padding(horizontal = 16.dp, vertical = 12.dp).heightIn(min = 72.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Box(Modifier.size(40.dp).clip(RoundedCornerShape(14.dp)).background(cores.recipiente), contentAlignment = Alignment.Center) {
+                Simbolo(icone, cores.sobreRecipiente, 22.dp)
+            }
+            Column(Modifier.weight(1f)) {
+                Texto(t(grupo), Letra.corpo.copy(peso = 600))
+                Texto(itens.take(2).joinToString(", ") { t(it.second) } + if (itens.size > 2) " " + t("e mais") else "", Letra.nota, cores.suave)
+            }
+            Texto(
+                if (ok) "✓" else t("%d de %d", n, itens.size),
+                Letra.nota.copy(peso = 700),
+                if (ok) cores.sobrePrimario else cores.sobreRecipiente,
+                Modifier.clip(RoundedCornerShape(999.dp)).background(if (ok) cores.primario else if (n > 0) cores.recipiente else cores.alto).padding(horizontal = 10.dp, vertical = 6.dp)
+            )
+        }
+        if (aberto) {
+            itens.forEach { (chave, nome) ->
+                Row(Modifier.fillMaxWidth().padding(start = 70.dp, end = 16.dp, top = 8.dp, bottom = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Texto(t(nome), Letra.apoio)
+                    Texto(t(if (tem(chave)) "Concedido" else "Pendente"), Letra.nota.copy(peso = 700), if (tem(chave)) cores.primario else cores.suave)
+                }
+            }
+            if (nota) Texto(
+                t("Sem os dados anteriores, a leitura vai só até os últimos 30 dias. Em segundo plano, o app pode ler quando não estiver em uso. O trajeto do exercício fica em Sempre permitir."),
+                Letra.nota, cores.suave, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp)
+            )
+        }
+    }
 }
 
 private fun ha(ms: Long): String {

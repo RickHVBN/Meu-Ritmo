@@ -33,11 +33,15 @@ class NativoActivity : ComponentActivity() {
     private lateinit var criarCopia: ActivityResultLauncher<String>
     private lateinit var abrirCopia: ActivityResultLauncher<Array<String>>
     private lateinit var pedirAviso: ActivityResultLauncher<String>
+    private lateinit var escolherArquivo: ActivityResultLauncher<Array<String>>
     private var aoPermitir: (() -> Unit)? = null
+    private var aoEscolher: ((android.net.Uri?, String) -> Unit)? = null
     private var aviso by mutableStateOf("")
     private var versaoDosDados by mutableIntStateOf(0)
     private var pausado by mutableStateOf(false)
     private var lendo = false
+    private var lendoSaude by mutableStateOf(false)
+    private var jaLeuAoAbrir = false
 
     private val sistema = object : Sistema {
         override fun lerSaude() = pedirLeitura()
@@ -81,6 +85,10 @@ class NativoActivity : ComponentActivity() {
         override fun restaurarBackup() = abrirCopia.launch(arrayOf("application/json", "text/*", "application/octet-stream"))
         override fun mudarIdioma(codigo: String) = Idioma.definir(this@NativoActivity, codigo)
         override fun tamanhoDosArquivos() = dados.tamanho()
+        override fun escolherArquivo(tipos: Array<String>, resposta: (android.net.Uri?, String) -> Unit) {
+            aoEscolher = resposta
+            escolherArquivo.launch(tipos)
+        }
     }
 
     private fun abrirPrimeira(vararg opcoes: Intent) {
@@ -105,6 +113,15 @@ class NativoActivity : ComponentActivity() {
             aoPermitir = null
         }
         pedirAviso = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
+        escolherArquivo = registerForActivityResult(ActivityResultContracts.OpenDocument()) { origem ->
+            val nome = origem?.let { uri ->
+                contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+                    if (c.moveToFirst()) c.getString(0) else null
+                }
+            }.orEmpty()
+            aoEscolher?.invoke(origem, nome)
+            aoEscolher = null
+        }
         criarCopia = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { destino ->
             if (destino != null) Thread {
                 val ok = try {
@@ -137,7 +154,8 @@ class NativoActivity : ComponentActivity() {
                 sistema = sistema,
                 aoAtualizar = { versaoDosDados++ },
                 somarAgua = { ml -> somarAgua(ml) },
-                barras = { escuro, fundo -> pintarBarras(escuro, fundo) }
+                barras = { escuro, fundo -> pintarBarras(escuro, fundo) },
+                lendoSaude = lendoSaude
             )
         }
     }
@@ -165,6 +183,10 @@ class NativoActivity : ComponentActivity() {
         Lembretes.aplicar(this)
         WidgetLeitura.atualizarTudo(this)
         if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(!Preferencias(dados.estado()).borraFora)
+        if (!jaLeuAoAbrir) {
+            jaLeuAoAbrir = true
+            if (dados.estado().optJSONObject("hc")?.optBoolean("ligado") == true) pedirLeitura()
+        }
     }
 
     override fun onPause() {
@@ -201,6 +223,7 @@ class NativoActivity : ComponentActivity() {
     private fun iniciarLeitura() {
         if (lendo) return
         lendo = true
+        lendoSaude = true
         aviso = t("Procurando o início do histórico…")
         Thread {
             val saude = SaudeConnect(this)
@@ -218,6 +241,7 @@ class NativoActivity : ComponentActivity() {
             val resultado = dados.aplicarLeitura(json)
             runOnUiThread {
                 lendo = false
+                lendoSaude = false
                 aviso = resultado
                 versaoDosDados++
             }
