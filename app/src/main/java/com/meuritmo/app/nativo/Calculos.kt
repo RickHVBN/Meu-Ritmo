@@ -480,7 +480,7 @@ internal class Calculos(private val r: Registros) {
     fun dicasDoSono(dia: String, agora: LocalTime = LocalTime.now()): DicasDoSono? {
         r.noite(dia) ?: return null
         val x = fases(dia)
-        val h = r.valor("sleep", dia)
+        val h = horasDaNoite(dia)
         val meta = r.meta("sleep")
         val semana = (0..6).map { diaMenos(dia, it) }.mapNotNull { r.noite(it) }.filter { n ->
             val a = volta1440(n.inicio.toDouble())
@@ -521,6 +521,18 @@ internal class Calculos(private val r: Registros) {
             fala = t("Já passou das 22h. Vamos desacelerar?")
         }
         return DicasDoSono(humor, fala, novas + tres.take(max(0, 3 - novas.size)))
+    }
+
+    /**
+     * Horas que o cartão do Broto usa na tela de Sono.
+     * A série do dia manda, como no HTML. Sem ela, vale o tempo dormindo de fato da noite.
+     */
+    private fun horasDaNoite(dia: String): Double? {
+        r.valor("sleep", dia)?.let { return it }
+        val noite = r.noite(dia) ?: return null
+        val acordado = fases(dia)?.minutos?.get('a') ?: 0
+        val horas = ((noite.duracao - acordado).coerceAtLeast(0)) / 60.0
+        return horas.takeIf { it > 0.0 }
     }
 
     fun tendencia(chave: String, nome: String, unidade: String, casas: Int, terciaria: Boolean, sentido: Int, corte: Int, periodo: Int): Tendencia {

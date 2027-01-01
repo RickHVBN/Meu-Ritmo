@@ -75,13 +75,13 @@ internal fun TelaSono(registros: Registros, dia: String, mudarDia: (String) -> U
                 Paragrafo(t("Este sono começou às %s, fora do horário da noite.", relogio(inicio)))
             }
         }
-        Cochilos(registros, dia, mudarEstado)
         if (registros.prefs.brotoSono) {
             val dicas = remember(registros, dia, Idioma.escolha) { calc.dicasDoSono(dia) }
             if (dicas != null) CartaoFalante(dicas.humor, dicas.fala) {
                 dicas.dicas.forEachIndexed { i, d -> DicaDoBroto(d.titulo, d.texto, cantoDeGrupo(i, dicas.dicas.size, 20.dp, 8.dp)) }
             }
         }
+        Cochilos(registros, dia, mudarEstado)
         if (nota != null) Fatores(nota)
         if (noite != null) CartaoDasFases(registros, dia, noite)
         if (noite != null) CartoesDaNoite(registros, dia, noite)

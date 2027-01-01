@@ -32,7 +32,12 @@ internal class Registros(
             "rest" -> calc.referencia.forEach { (d, v) -> mapa[d] = v.first.toDouble() }
             else -> imp.optJSONObject(chave)?.let { grupo ->
                 grupo.keys().forEach { d ->
-                    val v = grupo.optDouble(d, Double.NaN)
+                    val bruto = grupo.opt(d)
+                    val v = when (bruto) {
+                        is Number -> bruto.toDouble()
+                        is String -> bruto.replace(',', '.').toDoubleOrNull() ?: Double.NaN
+                        else -> grupo.optDouble(d, Double.NaN)
+                    }
                     if (!v.isNaN() && !apagado(d)) mapa[d] = v
                 }
             }
@@ -56,7 +61,13 @@ internal class Registros(
             "kcal" -> 500.0
             else -> 0.0
         }
-        return estado.optJSONObject("goal")?.optDouble(nome, padrao) ?: padrao
+        val bruto = estado.optJSONObject("goal")?.opt(nome)
+        val lido = when (bruto) {
+            is Number -> bruto.toDouble()
+            is String -> bruto.replace(',', '.').toDoubleOrNull()
+            else -> null
+        }
+        return lido?.takeIf { it.isFinite() && it > 0 } ?: padrao
     }
 
     fun metaAgua(): Int = estado.optJSONObject("agua")?.optInt("meta", 2000) ?: 2000
