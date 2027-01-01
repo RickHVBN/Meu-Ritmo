@@ -128,11 +128,14 @@ internal fun Resumo(registros: Registros, colunas: Int, ir: (String) -> Unit, ed
             )
         }
     }
-    val treino: @Composable (Boolean) -> Unit = { visivel ->
+    val treino: (@Composable (Boolean) -> Unit)? = if (prontidao.nota == null) null else { visivel ->
         CartaoTreinador(prontidao, prefs.brotoAtivo, prefs.borraNumeros, treinoAberto, visivel, { treinoAberto = !treinoAberto })
     }
-    if (diaCartao != null) Duo(listOf("Seu dia" to diaCartao, "Treino" to treino), diaAberto || treinoAberto)
-    else treino(true)
+    when {
+        diaCartao != null && treino != null -> Duo(listOf("Seu dia" to diaCartao, "Treino" to treino), diaAberto || treinoAberto)
+        diaCartao != null -> diaCartao(true)
+        treino != null -> treino(true)
+    }
     Spacer(Modifier.height(12.dp))
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
