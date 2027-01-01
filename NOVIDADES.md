@@ -1,10 +1,10 @@
-# Meu Ritmo 0.1.105.32
+# Meu Ritmo 0.1.105.33
 
 O APK desta versão ainda não foi gerado.  
 Pacote: `com.meuritmo.app`  
-Código de versão: `1105026`
+Código de versão: `1105027`
 
-O gráfico e os registros de frequência cardíaca passam a usar as leituras da Conexão Saúde, no horário local e fora do sono.
+A atualização da Conexão Saúde deixa de fechar o app. Os widgets das telas novas entram no início: sinais, medidas, movimento, nutrição, mindfulness e ciclo.
 
 Os gráficos de passos e tempo ativo deixam de espalhar o total do dia por todas as horas. O total de calorias aparece quando a leitura traz esse registro. O treino do OpenVitals passa a juntar distância, calorias e batimentos que estão nos registros do mesmo horário.
 
@@ -35,6 +35,7 @@ O Broto é o mascote. O desenho dele não muda sem pedido. Ele consulta o que j�
 
 ## Novidades até esta versão
 
+- **0.1.105.33.** A leitura da Conexão Saúde não fecha o app, e os widgets das telas novas aparecem no início.
 - **0.1.105.32.** Gráfico e registros de frequência cardíaca vindos da Conexão Saúde.
 - **0.1.105.31.** Gráficos de passos e tempo ativo, total de calorias e dados do treino importado.
 - **0.1.105.30.** Telas e widgets dos dados novos da Conexão Saúde, tempo ativo e calorias ativas na atividade diária.
@@ -53,4 +54,4 @@ O Broto é o mascote. O desenho dele não muda sem pedido. Ele consulta o que j�
 - **0.1.101.4.** Conexão Saúde nos Ajustes.
 - **0.1.100.4.** Primeira versão em APK.
 
-Para instalar por cima, use um `versionCode` maior que o que já está no celular. Esta build é a `1105026`. A assinatura tem de ser a mesma chave de sempre, que não está no Git.
+Para instalar por cima, use um `versionCode` maior que o que já está no celular. Esta build é a `1105027`. A assinatura tem de ser a mesma chave de sempre, que não está no Git.

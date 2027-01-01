@@ -96,7 +96,7 @@ class SaudeConnect(private val context: Context) {
 
     fun lerBloqueante(): String = try {
         runBlocking { ler() }
-    } catch (e: Exception) {
+    } catch (e: Throwable) {
         JSONObject().put("erro", e.message ?: "Não consegui ler a Conexão Saúde.").toString()
     }
 
@@ -549,11 +549,11 @@ class SaudeConnect(private val context: Context) {
         sonos: List<SleepSessionRecord>
     ): Triple<Map<String, Double>, JSONObject, JSONObject> {
         val porDia = mutableMapOf<String, MutableList<Pair<Int, Long>>>()
+        val sonoOrd = sonos.sortedBy { it.startTime }
         for ((quando, bpm) in amostras) {
             val z = quando.atZone(zona)
             val d = z.toLocalDate().toString()
-            val dormindo = sonos.any { !quando.isBefore(it.startTime) && quando.isBefore(it.endTime) }
-            if (dormindo) continue
+            if (dormindo(quando, sonoOrd)) continue
             porDia.getOrPut(d) { mutableListOf() }.add((z.hour * 60 + z.minute) to bpm)
         }
         val medias = mutableMapOf<String, Double>()
@@ -575,13 +575,32 @@ class SaudeConnect(private val context: Context) {
             )
             if (d in recentes) {
                 val linhas = JSONArray()
-                lista.sortedBy { it.first }.forEach { (min, bpm) ->
+                val ordenada = lista.sortedBy { it.first }
+                val passo = (ordenada.size / 240).coerceAtLeast(1)
+                ordenada.filterIndexed { i, _ -> i % passo == 0 }.forEach { (min, bpm) ->
                     linhas.put(JSONArray().put(min).put(bpm))
                 }
                 leit.put(d, JSONArray().put("Conexão Saúde").put(linhas))
             }
         }
         return Triple(medias, leit, hrday)
+    }
+
+    private fun dormindo(quando: Instant, sonos: List<SleepSessionRecord>): Boolean {
+        var lo = 0
+        var hi = sonos.size
+        while (lo < hi) {
+            val meio = (lo + hi) ushr 1
+            if (sonos[meio].startTime.isAfter(quando)) hi = meio else lo = meio + 1
+        }
+        var i = lo - 1
+        while (i >= 0) {
+            val sono = sonos[i]
+            if (!quando.isBefore(sono.startTime) && quando.isBefore(sono.endTime)) return true
+            if (sono.startTime.isBefore(quando.minus(2, ChronoUnit.DAYS))) break
+            i--
+        }
+        return false
     }
 
     private fun faixas(amostras: List<Pair<Instant, Double>>, ini: Instant, fim: Instant, n: Int = 48): List<Int> {
