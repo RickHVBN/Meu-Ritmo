@@ -103,10 +103,14 @@ internal fun Modifier.animaAoEscolher(escolhido: Boolean, casa: Boolean = false)
     var anterior by remember { mutableStateOf<Boolean?>(null) }
     val giro = remember { Animatable(1f) }
     val pulo = remember { Animatable(0f) }
-    LaunchedEffect(escolhido) {
+    LaunchedEffect(escolhido, fisica.ligada) {
         val antes = anterior
         anterior = escolhido
-        if (antes != false || !escolhido || !fisica.ligada) return@LaunchedEffect
+        if (antes != false || !escolhido || !fisica.ligada) {
+            giro.snapTo(1f)
+            pulo.snapTo(0f)
+            return@LaunchedEffect
+        }
         giro.snapTo(0f)
         delay(60)
         giro.animateTo(1f, fisica.rapida())
@@ -118,6 +122,7 @@ internal fun Modifier.animaAoEscolher(escolhido: Boolean, casa: Boolean = false)
                 1f at 188 using curvaDoIcone
                 2f at 375 using curvaDoIcone
                 3f at 563 using curvaDoIcone
+                4f at 750 using curvaDoIcone
             })
             pulo.snapTo(0f)
         }
@@ -127,8 +132,8 @@ internal fun Modifier.animaAoEscolher(escolhido: Boolean, casa: Boolean = false)
         rotationZ = -30f * (1 - g)
         var sx = 0.6f + 0.4f * g
         var sy = sx
-        val p = pulo.value
-        if (p > 0f) {
+        val p = if (escolhido) pulo.value else 0f
+        if (p > 0f && p < 4f) {
             val quadros = listOf(Triple(0f, 1f, 1f), Triple(3f, 1.25f, 0.72f), Triple(-9f, 0.85f, 1.2f), Triple(1f, 1.12f, 0.9f), Triple(0f, 1f, 1f))
             val i = p.toInt().coerceIn(0, 3)
             val f = p - i
@@ -224,6 +229,7 @@ private fun BarraDeIcones(atual: String, modifier: Modifier, escolher: (String) 
     LaunchedEffect(indice) {
         origem = posicao.value
         posicao.animateTo(indice.toFloat(), fisica.padrao())
+        origem = indice.toFloat()
     }
     Box(modifier.padding(8.dp)) {
         val distancia = abs(indice - origem)
