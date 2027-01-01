@@ -5,6 +5,7 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -385,8 +386,9 @@ internal fun Duo(paginas: List<Pair<String, @Composable (visivel: Boolean) -> Un
 /** Cartão com o Broto à esquerda e a fala no balão (classe .bs do HTML). */
 @Composable
 internal fun CartaoFalante(humor: String, fala: String, comFala: Boolean = true, forma: RoundedCornerShape = RoundedCornerShape(28.dp), conteudo: @Composable ColumnScope.() -> Unit) {
+    val fisica = LocalFisica.current
     Column(
-        Modifier.fillMaxWidth().clip(forma).background(corDoBroto(humor)).animateContentSize(LocalFisica.current.padrao()).padding(16.dp),
+        Modifier.fillMaxWidth().clip(forma).background(corDoBroto(humor)).animateContentSize(if (fisica.ligada) tween(180) else snap()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(3.dp)
     ) {
         Row(Modifier.padding(bottom = 12.dp).height(IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {

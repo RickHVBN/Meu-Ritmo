@@ -10,6 +10,21 @@ class DadosNativos(context: Context) {
     private val pasta = File(context.filesDir, "dados")
     private val trava = Any()
 
+    fun foto(): ByteArray? = synchronized(trava) {
+        val arq = File(pasta, "foto.jpg")
+        if (!arq.isFile) return null
+        try { arq.readBytes() } catch (_: Exception) { null }
+    }
+
+    fun gravarFoto(bytes: ByteArray) = synchronized(trava) {
+        if (!pasta.exists()) pasta.mkdirs()
+        File(pasta, "foto.jpg").writeBytes(bytes)
+    }
+
+    fun apagarFoto() = synchronized(trava) {
+        File(pasta, "foto.jpg").delete()
+    }
+
     fun texto(chave: String): String? = synchronized(trava) {
         val arq = File(pasta, "$chave.json")
         if (!arq.isFile) return null
