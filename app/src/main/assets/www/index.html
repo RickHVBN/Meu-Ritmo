@@ -5963,7 +5963,7 @@ html body #v .seg:has([data-t="ativ"]) button:active{scale:.95}
 <script id="sobre-m3-js">
 (()=>{const v=document.getElementById('v');if(!v)return;
 const e=t=>String(t??'').replace(/&/g,'&').replace(/</g,'<').replace(/>/g,'>').replace(/"/g,'"');
-const u={"versao": "0.1.105.26", "mudancas": ["Termos de uso e privacidade na primeira abertura, e uma tela de Política e licença em Sobre o app.", "Boas-vindas redesenhadas, com nome e sobrenome, saudação animada e agradecimento com o link da comunidade no Telegram.", "Notificações com nova tela, no mesmo padrão de Ajustes.", "Água, Atenção plena, Medicamentos e Consultas aceitam um ou mais horários.", "Ajustes reorganizados em grupos, com Notificações em Geral."]};
+const u={"versao": "0.1.105.27", "mudancas": ["Beta estável pública.", "Lembretes passam a chegar no horário marcado, inclusive com minutos.", "Desligar uma categoria no app ou no Android desliga a mesma categoria no outro.", "Ao voltar dos recentes, a tela não fica roxa.", "A troca de telas ganhou um esmaecimento.", "A Conexão Saúde passa a mostrar fases do sono, oxigênio e batimentos do sono, passos minuto a minuto e os dados do exercício."]};
 const tela=()=>{const barras=[[100,178,94],[154,134,206],[208,154,232],[262,154,232],[316,134,206],[370,178,94]].map(([x,y,alt])=>`<rect x="${x}" y="${y}" width="42" height="${alt}" rx="21"/>`).join('');
 return `<div class="abt-hero"><div class="abt-ic"><svg viewBox="100 134 312 252" aria-hidden="true">${barras}</svg></div><b>Meu Ritmo</b><span class="abt-v">Versão ${e(u.versao)}</span></div><h2 class="abt-h">Novidades desta versão</h2><div class="abt-l">${u.mudancas.map(x=>`<div>${e(x)}</div>`).join('')}</div><p class="abt-nota" data-sm="1">As alterações ficam salvas neste aparelho.</p>`};
 function monta(){const h=v.querySelector(':scope>h1'),nome=h&&h.textContent.includes('Sobre o app')&&'Sobre o app';
@@ -7025,5 +7025,57 @@ el.innerHTML='<div class="tm-rola"><h1>Você não aceitou os termos</h1><p>O uso
 let ok=false;try{ok=localStorage.getItem('termos')==='1'}catch(e){}if(!ok)mostra();
 new MutationObserver(()=>{if(typeof cfs!=='undefined'&&cfs==='privacidade'&&v.querySelector('.back')&&!v.querySelector('[data-ver-termos]'))v.insertAdjacentHTML('beforeend','<button type="button" class="pill" data-ver-termos style="min-height:56px;width:100%;margin-top:12px">Termos e privacidade</button>')}).observe(v,{childList:true,subtree:true});
 v.addEventListener('click',e=>{if(e.target.closest('[data-ver-termos]'))mostra(true)})})();
+</script>
+<script>
+(()=>{
+const reduz=()=>window.ANIM=='off'||(window.ANIM!='on'&&window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);
+const tela=()=>[typeof tab=='undefined'?'':tab,typeof key=='undefined'?'':key,typeof wk=='undefined'?'':wk,typeof cfs=='undefined'?'':cfs,typeof excat=='undefined'?'':excat].join('|');
+let atual=tela(),ocupado=false;
+const base=window.render;
+if(typeof base=='function'){
+  window.render=function(){
+    const prox=tela();
+    const v=document.getElementById('v');
+    if(ocupado||reduz()||!v||prox==atual){atual=prox;return base.apply(this,arguments)}
+    ocupado=true;atual=prox;
+    v.style.transition='opacity .2s ease';
+    v.style.opacity='0';
+    setTimeout(()=>{
+      base.apply(window,arguments);
+      requestAnimationFrame(()=>{v.style.opacity='1';ocupado=false});
+    },160);
+  };
+}
+window.notifSincronizar=function(){
+  if(!window.AndroidNotif||!AndroidNotif.estado)return;
+  let e;try{e=JSON.parse(AndroidNotif.estado()||'{}')}catch(x){return}
+  let o;try{o=JSON.parse(localStorage.getItem('lembretes')||'{}')||{}}catch(x){o={}}
+  let mudou=false;
+  for(const k of ['bebidas','atencao','backup','remedios','consultas']){
+    if(e[k]===false&&o[k]){o[k]=false;mudou=true}
+  }
+  if(!mudou)return;
+  try{localStorage.setItem('lembretes',JSON.stringify(o))}catch(x){}
+  if(typeof cfs!='undefined'&&cfs=='lembretes'&&typeof render=='function')render();
+};
+addEventListener('visibilitychange',()=>{if(!document.hidden)window.notifSincronizar()});
+const noite0=typeof night=='function'?night:null;
+if(noite0)night=function(){
+  let h=noite0();
+  const hr=(D.hr||[]).find(p=>p[0]==day),ox=(D.spo2||[]).find(p=>p[0]==day);
+  if(hr||ox)h+=`<div class="k" style="margin-top:10px"><h2>Durante o sono</h2>${hr?`<div class="r"><span>Batimentos</span><b>${f(hr[1])} bpm</b></div>`:''}${ox?`<div class="r"><span>Oxigênio</span><b>${f(ox[1])}%</b></div>`:''}</div>`;
+  return h;
+};
+const ativ0=typeof atividade=='function'?atividade:null;
+if(ativ0)atividade=function(){
+  let h=ativ0();
+  const p=D.hora[day]&&D.hora[day].p;
+  if(p&&p.some&&p.some(x=>x>0)){
+    const top=Math.max(...p,1);
+    h+=`<div class="k" style="margin-top:10px"><h2>Passos minuto a minuto</h2><svg viewBox="0 0 288 54" role="img" aria-label="Passos minuto a minuto">${p.map((x,i)=>x>0?`<rect x="${(i/5).toFixed(1)}" y="${48-Math.max(x/top*44,2)}" width="0.8" height="${Math.max(x/top*44,2)}" fill="var(--steps)"/>`:'').join('')}</svg></div>`;
+  }
+  return h;
+};
+})();
 </script>
 </body></html>

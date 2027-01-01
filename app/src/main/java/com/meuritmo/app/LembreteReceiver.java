@@ -17,9 +17,7 @@ public class LembreteReceiver extends BroadcastReceiver {
             return;
         }
         if (Lembretes.TOQUE.equals(intent.getAction())) {
-            String qual = intent.getStringExtra("qual");
-            if ("bebidas".equals(qual)) Lembretes.aguaAoVivo(context);
-            else Lembretes.mostrar(context, qual);
+            Lembretes.mostrar(context, intent.getStringExtra("qual"));
             Lembretes.aplicar(context);
         }
     }

@@ -1,5 +1,6 @@
 package com.meuritmo.app;
 
+import android.app.AlarmManager;
 import android.Manifest;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
@@ -151,7 +152,8 @@ public class MainActivity extends ComponentActivity {
         Lembretes.canais(this);
         Lembretes.aplicar(this);
         pedirPermissoes();
-        String url = "https://appassets.androidplatform.net/assets/www/index.html?v=1105020";
+        pedirAlarmeExato();
+        String url = "https://appassets.androidplatform.net/assets/www/index.html?v=1105021";
         if (savedInstanceState == null) url += "&abre=1";
         web.loadUrl(url);
     }
@@ -167,13 +169,30 @@ public class MainActivity extends ComponentActivity {
     @Override
     protected void onResume() {
         super.onResume();
-        if (web != null) web.onResume();
+        acordarTela();
+        Lembretes.sincronizar(this);
         avisarSaude("hcAtualizar");
+        avisarSaude("notifSincronizar");
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) acordarTela();
+    }
+
+    private void acordarTela() {
+        if (web == null) return;
+        web.onResume();
+        web.resumeTimers();
+        web.setVisibility(android.view.View.VISIBLE);
+        web.invalidate();
+        web.evaluateJavascript("window.dispatchEvent(new Event('resize'))", null);
     }
 
     @Override
     protected void onPause() {
-        if (web != null) web.onPause();
+        // Não pausa o WebView: em alguns aparelhos a superfície some e fica só o fundo roxo até o toque.
         super.onPause();
     }
 
@@ -206,6 +225,16 @@ public class MainActivity extends ComponentActivity {
         if (escolhaImagem && res != null) for (int i = 0; i < res.length; i++) res[i] = jpeg(res[i]);
         arquivo.onReceiveValue(res);
         arquivo = null;
+    }
+
+    private void pedirAlarmeExato() {
+        if (Build.VERSION.SDK_INT < 31) return;
+        AlarmManager alarme = (AlarmManager) getSystemService(ALARM_SERVICE);
+        if (alarme == null || alarme.canScheduleExactAlarms()) return;
+        try {
+            startActivity(new Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM)
+                    .setData(Uri.parse("package:" + getPackageName())));
+        } catch (Exception ignored) {}
     }
 
     private void pedirPermissoes() {
@@ -337,6 +366,10 @@ public class MainActivity extends ComponentActivity {
             if (rev < p.getInt("aguaRev", 0)) return;
             p.edit().putString("aguaDia", dia == null ? "" : dia).putInt("aguaMl", Math.max(0, ml)).putInt("aguaMeta", Math.max(100, meta)).putInt("aguaRev", Math.max(0, rev)).apply();
             Lembretes.aguaAoVivo(MainActivity.this);
+        }
+
+        @JavascriptInterface public String estado() {
+            return Lembretes.estado(MainActivity.this);
         }
 
         @JavascriptInterface public String agua() {

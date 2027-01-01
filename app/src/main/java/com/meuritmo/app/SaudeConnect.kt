@@ -116,7 +116,15 @@ class SaudeConnect(private val context: Context) {
         }
         val passos = mutableMapOf<String, Long>()
         val horaPassos = mutableMapOf<String, DoubleArray>()
+        val minutoPassos = mutableMapOf<String, IntArray>()
         val horaKcal = mutableMapOf<String, DoubleArray>()
+        val passosTrecho = mutableListOf<Triple<Instant, Instant, Long>>()
+        val kmTrecho = mutableListOf<Triple<Instant, Instant, Double>>()
+        val kcalTrecho = mutableListOf<Triple<Instant, Instant, Double>>()
+        val fcAmostra = mutableListOf<Pair<Instant, Long>>()
+        val oxAmostra = mutableListOf<Pair<Instant, Double>>()
+        val sonos = mutableListOf<SleepSessionRecord>()
+        val exercicios = mutableListOf<ExerciseSessionRecord>()
         val km = mutableMapOf<String, Double>()
         val kcal = mutableMapOf<String, Double>()
         val total = mutableMapOf<String, Double>()
@@ -153,13 +161,12 @@ class SaudeConnect(private val context: Context) {
             ultimoAviso = agora
             andamento?.invoke(msg)
         }
-        suspend fun <T : Record> cada(tipo: KClass<T>, nome: String, quando: (T) -> Instant, bloco: (T) -> Unit) {
+        suspend fun <T : Record> cada(tipo: KClass<T>, nome: String, quando: (T) -> Instant, ate: (T) -> Instant = quando, bloco: (T) -> Unit) {
             if (!granted.contains(HealthPermission.getReadPermission(tipo))) return
             var cursor = inicio
             while (cursor.isBefore(limite)) {
                 val proximo = cursor.plus(90, ChronoUnit.DAYS)
                 var fimFatia = if (proximo.isAfter(limite)) limite else proximo
-                // Garante start < end
                 if (!fimFatia.isAfter(cursor)) {
                     fimFatia = cursor.plusSeconds(1)
                     if (!fimFatia.isBefore(limite)) break
@@ -174,14 +181,16 @@ class SaudeConnect(private val context: Context) {
                         )
                         resp.records.forEach { r ->
                             val marca = quando(r)
-                            if (!marca.isBefore(cursor) && marca.isBefore(fimFatia)) {
+                            val fimReg = ate(r)
+                            val comecaNaFatia = !marca.isBefore(cursor) && marca.isBefore(fimFatia)
+                            val atravessaInicio = cursor == inicio && marca.isBefore(inicio) && fimReg.isAfter(inicio)
+                            if (comecaNaFatia || atravessaInicio) {
                                 regs++
                                 bloco(r)
                             }
                         }
                         token = resp.pageToken
                     } catch (e: Exception) {
-                        // Ignora fatia com problema e segue
                         break
                     }
                 } while (token != null)
@@ -189,45 +198,43 @@ class SaudeConnect(private val context: Context) {
             }
         }
 
-        cada(StepsRecord::class, "passos", { it.startTime }) { r ->
+        cada(StepsRecord::class, "passos", { it.startTime }, { it.endTime }) { r ->
+            passosTrecho.add(Triple(r.startTime, r.endTime, r.count))
             val d = dia(r.startTime)
+            dia(r.endTime)
             passos[d] = (passos[d] ?: 0) + r.count
-            horaPassos.getOrPut(d) { DoubleArray(24) }[horaDe(r.startTime)] += r.count.toDouble()
+            espalhar(r.startTime, r.endTime, r.count.toDouble(), horaPassos, minutoPassos) { _, _ -> }
         }
-        cada(DistanceRecord::class, "distância", { it.startTime }) { r ->
+        cada(DistanceRecord::class, "distância", { it.startTime }, { it.endTime }) { r ->
             val d = dia(r.startTime)
             km[d] = (km[d] ?: 0.0) + r.distance.inMeters / 1000.0
+            kmTrecho.add(Triple(r.startTime, r.endTime, r.distance.inMeters / 1000.0))
         }
-        cada(ActiveCaloriesBurnedRecord::class, "calorias", { it.startTime }) { r ->
+        cada(ActiveCaloriesBurnedRecord::class, "calorias", { it.startTime }, { it.endTime }) { r ->
             val d = dia(r.startTime)
             val v = r.energy.inKilocalories
             kcal[d] = (kcal[d] ?: 0.0) + v
             horaKcal.getOrPut(d) { DoubleArray(24) }[horaDe(r.startTime)] += v
+            kcalTrecho.add(Triple(r.startTime, r.endTime, v))
         }
         cada(TotalCaloriesBurnedRecord::class, "calorias totais", { it.startTime }) { r ->
             val d = dia(r.startTime)
             total[d] = (total[d] ?: 0.0) + r.energy.inKilocalories
         }
-        cada(ExerciseSessionRecord::class, "exercícios", { it.startTime }) { r ->
-            val d = dia(r.endTime)
-            val min = ((r.endTime.epochSecond - r.startTime.epochSecond) / 60).toInt().coerceAtLeast(1)
-            val t = r.startTime.atZone(zona)
-            val o = JSONObject()
-            o.put("at", "%02d:%02d".format(t.hour, t.minute))
-            o.put("km", 0)
-            val nome = r.title?.takeIf { it.isNotBlank() } ?: nomeTreino(r.exerciseType)
-            treinos.put(JSONArray().put(d).put(nome).put(min).put(0).put("Conexão Saúde").put(o))
+        cada(ExerciseSessionRecord::class, "exercícios", { it.startTime }, { it.endTime }) { r ->
+            exercicios.add(r)
         }
-        cada(SleepSessionRecord::class, "sono", { it.startTime }) { r ->
+        cada(SleepSessionRecord::class, "sono", { it.startTime }, { it.endTime }) { r ->
+            sonos.add(r)
             val d = dia(r.endTime)
-            val acordado = r.stages.filter { it.stage == SleepSessionRecord.STAGE_TYPE_AWAKE }
+            val acordado = r.stages.filter { it.stage == SleepSessionRecord.STAGE_TYPE_AWAKE || it.stage == SleepSessionRecord.STAGE_TYPE_OUT_OF_BED }
                 .sumOf { (it.endTime.epochSecond - it.startTime.epochSecond).coerceAtLeast(0) }
             val horas = ((r.endTime.epochSecond - r.startTime.epochSecond) - acordado).coerceAtLeast(0) / 3600.0
             sono[d] = (sono[d] ?: 0.0) + horas
-            val len = (horas * 60).toInt()
+            val len = ((r.endTime.epochSecond - r.startTime.epochSecond) / 60).toInt().coerceAtLeast(1)
             val atual = noite[d]
-            if (len > 0 && (atual == null || len > atual.getInt(1))) {
-                noite[d] = JSONArray().put(minutos(r.startTime)).put(len).put("")
+            if (atual == null || len > atual.getInt(1)) {
+                noite[d] = JSONArray().put(minutos(r.startTime)).put(len).put(fases(r))
             }
         }
         cada(WeightRecord::class, "peso", { it.time }) { r -> peso[dia(r.time)] = r.weight.inKilograms }
@@ -237,12 +244,14 @@ class SaudeConnect(private val context: Context) {
         }
         cada(OxygenSaturationRecord::class, "oxigênio", { it.time }) { r ->
             ox.getOrPut(dia(r.time)) { mutableListOf() }.add(r.percentage.value)
+            oxAmostra.add(r.time to r.percentage.value)
         }
-        cada(HeartRateRecord::class, "coração", { it.startTime }) { r ->
-            val d = dia(r.startTime)
+        cada(HeartRateRecord::class, "coração", { it.startTime }, { it.endTime }) { r ->
             r.samples.forEach { s ->
+                val d = dia(s.time)
                 fcSoma[d] = (fcSoma[d] ?: 0.0) + s.beatsPerMinute
                 fcN[d] = (fcN[d] ?: 0) + 1
+                fcAmostra.add(s.time to s.beatsPerMinute)
             }
         }
         cada(RestingHeartRateRecord::class, "repouso", { it.time }) { r ->
@@ -304,15 +313,56 @@ class SaudeConnect(private val context: Context) {
             andar.forEach { (d, v) -> if (v > 0) o.put(d, Math.round(v)) }
             if (o.length() > 0) diasJson.put("andar", o)
         }
+        val hrSono = mutableMapOf<String, Double>()
+        val hrSonoN = mutableMapOf<String, Int>()
+        for (sonoReg in sonos) {
+            val d = dia(sonoReg.endTime)
+            fcAmostra.forEach { (quando, bpm) ->
+                if (!quando.isBefore(sonoReg.startTime) && quando.isBefore(sonoReg.endTime)) {
+                    hrSono[d] = (hrSono[d] ?: 0.0) + bpm
+                    hrSonoN[d] = (hrSonoN[d] ?: 0) + 1
+                }
+            }
+            val oxSono = oxAmostra.filter { (quando, _) -> !quando.isBefore(sonoReg.startTime) && quando.isBefore(sonoReg.endTime) }.map { it.second }
+            if (oxSono.isNotEmpty()) ox.getOrPut(d) { mutableListOf() }.addAll(oxSono)
+        }
+        porDia("hr", hrSonoN.mapValues { (hrSono[it.key] ?: 0.0) / it.value }, 0)
+
+        for (ex in exercicios) {
+            val d = dia(ex.endTime)
+            val min = ((ex.endTime.epochSecond - ex.startTime.epochSecond) / 60).toInt().coerceAtLeast(1)
+            val t = ex.startTime.atZone(zona)
+            val kmSessao = somaTrecho(kmTrecho, ex.startTime, ex.endTime)
+            val kcalSessao = somaTrecho(kcalTrecho, ex.startTime, ex.endTime)
+            val passosSessao = somaTrecho(passosTrecho.map { Triple(it.first, it.second, it.third.toDouble()) }, ex.startTime, ex.endTime)
+            val bat = fcAmostra.filter { (quando, _) -> !quando.isBefore(ex.startTime) && !quando.isAfter(ex.endTime) }.map { it.second.toInt() }
+            val o = JSONObject()
+            o.put("at", "%02d:%02d".format(t.hour, t.minute))
+            o.put("km", Math.round(kmSessao * 100.0) / 100.0)
+            o.put("passos", Math.round(passosSessao))
+            if (bat.isNotEmpty()) o.put("hr", JSONArray(bat))
+            ex.title?.takeIf { it.isNotBlank() }?.let { o.put("titulo", it) }
+            val nome = ex.title?.takeIf { it.isNotBlank() } ?: nomeTreino(ex.exerciseType)
+            treinos.put(JSONArray().put(d).put(nome).put(min).put(Math.round(kcalSessao)).put("Conexão Saúde").put(o))
+        }
+
         val horas = JSONObject()
-        (horaPassos.keys + horaKcal.keys).forEach { d ->
+        (horaPassos.keys + horaKcal.keys + minutoPassos.keys).forEach { d ->
             val s = horaPassos[d] ?: DoubleArray(24)
             val c = horaKcal[d] ?: DoubleArray(24)
-            if (s.any { it > 0.0 } || c.any { it > 0.0 }) {
+            val mins = minutoPassos[d] ?: IntArray(24 * 60)
+            if (s.any { it > 0.0 } || c.any { it > 0.0 } || mins.any { it > 0 }) {
                 val o = JSONObject()
                 o.put("s", JSONArray(s.map { Math.round(it) }))
-                o.put("m", JSONObject.NULL)
+                val ativos = JSONArray()
+                for (h in 0 until 24) {
+                    var n = 0
+                    for (m in 0 until 60) if (mins[h * 60 + m] > 0) n++
+                    ativos.put(n)
+                }
+                o.put("m", ativos)
                 o.put("c", JSONArray(c.map { Math.round(it) }))
+                o.put("p", JSONArray(mins.toList()))
                 horas.put(d, o)
             }
         }
@@ -335,6 +385,58 @@ class SaudeConnect(private val context: Context) {
             .put("de", inicioData ?: "")
             .put("ate", fimData ?: "")
             .toString()
+    }
+
+    private fun fases(r: SleepSessionRecord): String {
+        if (r.stages.isEmpty()) return ""
+        val sb = StringBuilder()
+        var pos = r.startTime
+        for (g in r.stages.sortedBy { it.startTime }) {
+            if (g.startTime.isAfter(pos)) sb.append('x').append(((g.startTime.epochSecond - pos.epochSecond) / 60).coerceAtLeast(0))
+            val letra = when (g.stage) {
+                SleepSessionRecord.STAGE_TYPE_AWAKE, SleepSessionRecord.STAGE_TYPE_OUT_OF_BED -> 'a'
+                SleepSessionRecord.STAGE_TYPE_REM -> 'r'
+                SleepSessionRecord.STAGE_TYPE_LIGHT, SleepSessionRecord.STAGE_TYPE_SLEEPING -> 'l'
+                SleepSessionRecord.STAGE_TYPE_DEEP -> 'd'
+                else -> 'x'
+            }
+            sb.append(letra).append(((g.endTime.epochSecond - g.startTime.epochSecond) / 60).coerceAtLeast(0))
+            if (g.endTime.isAfter(pos)) pos = g.endTime
+        }
+        return sb.toString()
+    }
+
+    private fun espalhar(inicio: Instant, fim: Instant, total: Double, horas: MutableMap<String, DoubleArray>, minutos: MutableMap<String, IntArray>, somar: (String, Long) -> Unit) {
+        val dur = (fim.epochSecond - inicio.epochSecond).coerceAtLeast(60)
+        var t = inicio
+        var restante = total
+        while (t.isBefore(fim) || (t == inicio && !fim.isAfter(inicio))) {
+            val z = t.atZone(zona)
+            val d = z.toLocalDate().toString()
+            val proximoMin = z.withSecond(0).withNano(0).plusMinutes(1).toInstant()
+            val corte = if (proximoMin.isBefore(fim)) proximoMin else fim
+            val fatia = (corte.epochSecond - t.epochSecond).coerceAtLeast(1)
+            val parte = if (!corte.isBefore(fim)) restante else total * fatia / dur
+            restante -= parte
+            val min = z.hour * 60 + z.minute
+            minutos.getOrPut(d) { IntArray(24 * 60) }[min] += Math.round(parte).toInt()
+            horas.getOrPut(d) { DoubleArray(24) }[z.hour] += parte
+            somar(d, Math.round(parte))
+            if (!corte.isBefore(fim) || !corte.isAfter(t)) break
+            t = corte
+        }
+    }
+
+    private fun somaTrecho(lista: List<Triple<Instant, Instant, Double>>, ini: Instant, fim: Instant): Double {
+        var soma = 0.0
+        for ((a, b, v) in lista) {
+            val de = if (a.isAfter(ini)) a else ini
+            val ate = if (b.isBefore(fim)) b else fim
+            if (!ate.isAfter(de)) continue
+            val dur = (b.epochSecond - a.epochSecond).coerceAtLeast(1)
+            soma += v * (ate.epochSecond - de.epochSecond).toDouble() / dur
+        }
+        return soma
     }
 
     private fun nomeTreino(tipo: Int) = when (tipo) {

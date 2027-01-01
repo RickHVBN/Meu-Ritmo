@@ -39,7 +39,8 @@ public class Lembretes {
         NotificationChannel bebidas = g.getNotificationChannel("bebidas");
         if (bebidas != null && bebidas.getImportance() < NotificationManager.IMPORTANCE_HIGH)
             g.deleteNotificationChannel("bebidas");
-        if (g.getNotificationChannel("bebidas") == null) {
+        SharedPreferences pref = prefs(c);
+        if (pref.getBoolean("bebidas", false) && g.getNotificationChannel("bebidas") == null) {
             NotificationChannel canal = new NotificationChannel("bebidas", "Lembretes de bebidas", NotificationManager.IMPORTANCE_HIGH);
             canal.setDescription("A água de hoje na Now Bar, com botões para registrar");
             canal.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
@@ -56,6 +57,8 @@ public class Lembretes {
                 {"backup", "Cópia de segurança", "Lembrete para guardar uma cópia do app"}
         };
         for (String[] item : lista) {
+            if (!pref.getBoolean(item[0], false) && !"ciclo".equals(item[0])) continue;
+            if (g.getNotificationChannel(item[0]) != null) continue;
             NotificationChannel canal = new NotificationChannel(item[0], item[1], NotificationManager.IMPORTANCE_DEFAULT);
             canal.setDescription(item[2]);
             canal.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
@@ -65,29 +68,24 @@ public class Lembretes {
     }
 
     static void aplicar(Context c) {
+        sincronizar(c);
         canais(c);
         SharedPreferences p = prefs(c);
+        ajustarCanais(c, p);
+        canais(c);
         aguaAoVivo(c);
         AlarmManager alarme = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
         if (alarme == null) return;
 
-        // Cancela alarmes antigos de janela
-        alarme.cancel(pendente(c, "bebidas"));
-        alarme.cancel(pendente(c, "atencao"));
-
+        cancelarAgenda(c, alarme);
         String horariosJson = p.getString("horarios", "{}");
         try {
             org.json.JSONObject h = new org.json.JSONObject(horariosJson);
-            if (p.getBoolean("bebidas", false) && h.has("bebidas")) {
-                org.json.JSONArray arr = h.optJSONArray("bebidas");
-                if (arr != null) for (int i = 0; i < arr.length(); i++) agendarHora(c, alarme, "bebidas", arr.optInt(i, 8), 0);
-            }
-            if (p.getBoolean("atencao", false) && h.has("atencao")) {
-                org.json.JSONArray arr = h.optJSONArray("atencao");
-                if (arr != null) for (int i = 0; i < arr.length(); i++) agendarHora(c, alarme, "atencao", arr.optInt(i, 20), 0);
-            }
+            agendarLista(c, alarme, p, h, "bebidas");
+            agendarLista(c, alarme, p, h, "atencao");
+            agendarLista(c, alarme, p, h, "remedios");
+            agendarLista(c, alarme, p, h, "consultas");
         } catch (Exception ignored) {
-            // fallback para o comportamento antigo se não houver horarios
             if (p.getBoolean("bebidas", false)) {
                 Calendar quando = proximaBorda(p.getInt("inicio", 8), p.getInt("fim", 22));
                 agendarMillis(c, alarme, "bebidas", quando.getTimeInMillis());
@@ -97,14 +95,94 @@ public class Lembretes {
         agendar(c, "backup", p.getBoolean("backup", false), 10, 0, ID_BACKUP);
     }
 
+    private static void agendarLista(Context c, AlarmManager alarme, SharedPreferences p, org.json.JSONObject h, String qual) {
+        if (!p.getBoolean(qual, false) || !h.has(qual)) return;
+        org.json.JSONArray arr = h.optJSONArray(qual);
+        if (arr == null) return;
+        for (int i = 0; i < arr.length(); i++) {
+            int[] hm = horaMinuto(arr.opt(i));
+            if (hm != null) agendarHora(c, alarme, qual, hm[0], hm[1]);
+        }
+    }
+
+    private static int[] horaMinuto(Object valor) {
+        if (valor instanceof Number) {
+            int hora = ((Number) valor).intValue();
+            if (hora < 0 || hora > 23) return null;
+            return new int[]{hora, 0};
+        }
+        String texto = String.valueOf(valor == null ? "" : valor).trim();
+        if (texto.isEmpty()) return null;
+        String[] partes = texto.split(":");
+        try {
+            int hora = Integer.parseInt(partes[0]);
+            int minuto = partes.length > 1 ? Integer.parseInt(partes[1]) : 0;
+            if (hora < 0 || hora > 23 || minuto < 0 || minuto > 59) return null;
+            return new int[]{hora, minuto};
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
     private static void agendarHora(Context c, AlarmManager alarme, String qual, int hora, int minuto) {
         Calendar quando = Calendar.getInstance();
         quando.set(Calendar.HOUR_OF_DAY, hora);
         quando.set(Calendar.MINUTE, minuto);
-        quando.set(Calendar.SECOND, 10);
+        quando.set(Calendar.SECOND, 0);
         quando.set(Calendar.MILLISECOND, 0);
         if (quando.getTimeInMillis() <= System.currentTimeMillis()) quando.add(Calendar.DATE, 1);
-        agendarMillis(c, alarme, qual + "-" + hora, quando.getTimeInMillis());
+        agendarMillis(c, alarme, qual + "-" + hora + "-" + minuto, quando.getTimeInMillis());
+    }
+
+    private static void cancelarAgenda(Context c, AlarmManager alarme) {
+        for (String qual : new String[]{"bebidas", "atencao", "remedios", "consultas", "backup"}) {
+            alarme.cancel(pendente(c, qual));
+            for (int hora = 0; hora < 24; hora++) {
+                alarme.cancel(pendente(c, qual + "-" + hora));
+                for (int minuto = 0; minuto < 60; minuto++) alarme.cancel(pendente(c, qual + "-" + hora + "-" + minuto));
+            }
+        }
+    }
+
+    static void sincronizar(Context c) {
+        if (Build.VERSION.SDK_INT < 26) return;
+        NotificationManager g = c.getSystemService(NotificationManager.class);
+        if (g == null) return;
+        SharedPreferences p = prefs(c);
+        SharedPreferences.Editor e = p.edit();
+        boolean mudou = false;
+        for (String canal : new String[]{"bebidas", "atencao", "backup", "remedios", "consultas"}) {
+            NotificationChannel atual = g.getNotificationChannel(canal);
+            if (atual != null && atual.getImportance() == NotificationManager.IMPORTANCE_NONE && p.getBoolean(canal, false)) {
+                e.putBoolean(canal, false);
+                mudou = true;
+            }
+        }
+        if (mudou) e.apply();
+    }
+
+    static String estado(Context c) {
+        sincronizar(c);
+        SharedPreferences p = prefs(c);
+        org.json.JSONObject o = new org.json.JSONObject();
+        try {
+            for (String canal : new String[]{"bebidas", "atencao", "backup", "ciclo", "remedios", "consultas"})
+                o.put(canal, p.getBoolean(canal, false));
+            NotificationManager g = c.getSystemService(NotificationManager.class);
+            o.put("sistema", g != null && g.areNotificationsEnabled());
+        } catch (Exception ignored) {}
+        return o.toString();
+    }
+
+    private static void ajustarCanais(Context c, SharedPreferences p) {
+        if (Build.VERSION.SDK_INT < 26) return;
+        NotificationManager g = c.getSystemService(NotificationManager.class);
+        if (g == null) return;
+        for (String canal : new String[]{"bebidas", "atencao", "backup", "remedios", "consultas", "ciclo"}) {
+            if (!p.getBoolean(canal, false) && g.getNotificationChannel(canal) != null)
+                g.deleteNotificationChannel(canal);
+        }
+        canais(c);
     }
 
     static void aguaAoVivo(Context c) {
@@ -177,11 +255,36 @@ public class Lembretes {
     static void mostrar(Context c, String qual) {
         SharedPreferences p = prefs(c);
         NotificationManager g = c.getSystemService(NotificationManager.class);
-        if (g == null) return;
-        if ("atencao".equals(qual) && p.getBoolean("atencao", false)) {
+        if (g == null || qual == null) return;
+        if (qual.startsWith("bebidas") && p.getBoolean("bebidas", false)) {
+            g.notify(44, novo(c, "bebidas")
+                    .setContentTitle("Hora de beber água")
+                    .setContentText("Abra o Meu Ritmo ou some um copo na Now Bar.")
+                    .setAutoCancel(true)
+                    .setContentIntent(abrir(c))
+                    .build());
+            aguaAoVivo(c);
+        }
+        if (qual.startsWith("atencao") && p.getBoolean("atencao", false)) {
             g.notify(ID_ATENCAO, novo(c, "atencao")
                     .setContentTitle("Um minuto de respiração")
                     .setContentText("Seis ciclos: inspire 4 s e solte 6 s.")
+                    .setAutoCancel(true)
+                    .setContentIntent(abrir(c))
+                    .build());
+        }
+        if (qual.startsWith("remedios") && p.getBoolean("remedios", false)) {
+            g.notify(45, novo(c, "remedios")
+                    .setContentTitle("Hora do medicamento")
+                    .setContentText("O horário marcado no Meu Ritmo chegou.")
+                    .setAutoCancel(true)
+                    .setContentIntent(abrir(c))
+                    .build());
+        }
+        if (qual.startsWith("consultas") && p.getBoolean("consultas", false)) {
+            g.notify(46, novo(c, "consultas")
+                    .setContentTitle("Hora da consulta")
+                    .setContentText("O horário marcado no Meu Ritmo chegou.")
                     .setAutoCancel(true)
                     .setContentIntent(abrir(c))
                     .build());
