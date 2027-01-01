@@ -1078,5 +1078,13 @@ internal val FRASES_NOVAS = mapOf(
     "Adicionar foto" to ("Add photo" to "Añadir foto"),
     "Trocar foto" to ("Change photo" to "Cambiar foto"),
     "Remover foto" to ("Remove photo" to "Quitar foto"),
-    "Não consegui abrir essa imagem." to ("I couldn't open that image." to "No pude abrir esa imagen.")
+    "Não consegui abrir essa imagem." to ("I couldn't open that image." to "No pude abrir esa imagen."),
+    "Novidades desta versão" to ("What's new in this version" to "Novedades de esta versión"),
+    "As alterações ficam salvas neste aparelho." to ("Changes stay saved on this device." to "Los cambios quedan guardados en este aparato."),
+    "As novidades desta versão não foram encontradas." to ("The notes for this version were not found." to "No se encontraron las novedades de esta versión."),
+    "Política e licença" to ("Policy and license" to "Política y licencia"),
+    "Privacidade, termos de uso e GPL 3" to ("Privacy, terms of use and GPL 3" to "Privacidad, términos de uso y GPL 3"),
+    "Termos" to ("Terms" to "Términos"),
+    "GPL 3" to ("GPL 3" to "GPL 3"),
+    "Este texto não foi encontrado." to ("This text was not found." to "No se encontró este texto.")
 )
