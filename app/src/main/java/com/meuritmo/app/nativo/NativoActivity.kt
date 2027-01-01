@@ -36,6 +36,7 @@ class NativoActivity : ComponentActivity() {
     private lateinit var escolherArquivo: ActivityResultLauncher<Array<String>>
     private var aoPermitir: (() -> Unit)? = null
     private var aoEscolher: ((android.net.Uri?, String) -> Unit)? = null
+    private var depoisDoBackup: (() -> Unit)? = null
     private var aviso by mutableStateOf("")
     private var versaoDosDados by mutableIntStateOf(0)
     private var pausado by mutableStateOf(false)
@@ -89,6 +90,11 @@ class NativoActivity : ComponentActivity() {
             aoEscolher = resposta
             escolherArquivo.launch(tipos)
         }
+        override fun fecharApp() = finishAffinity()
+        override fun pedirBackupEDepois(depois: () -> Unit) {
+            depoisDoBackup = depois
+            criarCopia.launch("meu-ritmo-backup.json")
+        }
     }
 
     private fun abrirPrimeira(vararg opcoes: Intent) {
@@ -123,11 +129,20 @@ class NativoActivity : ComponentActivity() {
             aoEscolher = null
         }
         criarCopia = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { destino ->
-            if (destino != null) Thread {
+            if (destino == null) {
+                depoisDoBackup = null
+                return@registerForActivityResult
+            }
+            Thread {
                 val ok = try {
                     contentResolver.openOutputStream(destino)?.use { it.write(dados.backup().toByteArray()) } != null
                 } catch (_: Exception) { false }
-                runOnUiThread { avisarCurto(t(if (ok) "Cópia salva." else "Não foi possível salvar a cópia.")) }
+                runOnUiThread {
+                    avisarCurto(t(if (ok) "Cópia salva." else "Não foi possível salvar a cópia."))
+                    val seguir = depoisDoBackup
+                    depoisDoBackup = null
+                    if (ok) seguir?.invoke()
+                }
             }.start()
         }
         abrirCopia = registerForActivityResult(ActivityResultContracts.OpenDocument()) { origem ->

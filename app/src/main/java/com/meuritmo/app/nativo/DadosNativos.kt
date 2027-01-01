@@ -189,6 +189,76 @@ class DadosNativos(context: Context) {
 
     fun lista(chave: String): JSONArray = texto(chave)?.let { try { JSONArray(it) } catch (_: Exception) { null } } ?: JSONArray()
 
+    fun gravarExame(dia: String, nome: String, valor: Double, unidade: String, referencia: String, categoria: String) = synchronized(trava) {
+        val atuais = lista("exames")
+        val saida = JSONArray()
+        for (i in 0 until atuais.length()) {
+            val item = atuais.optJSONArray(i) ?: continue
+            if (item.optString(0) == dia && item.optString(1) == nome) continue
+            saida.put(item)
+        }
+        val ref = if (referencia.startsWith("Referência:")) referencia else "Referência: $referencia"
+        saida.put(JSONArray().put(dia).put(nome).put(valor).put(unidade).put(ref).put(categoria))
+        gravar("exames", saida.toString())
+    }
+
+    /** Conta os registros do período, como a confirmação do HTML. Prefixo vazio é tudo. */
+    fun registrosDoPeriodo(prefixo: String): Int {
+        var n = 0
+        fun bate(dia: String) = dia.isNotEmpty() && (prefixo.isEmpty() || dia.startsWith(prefixo))
+        val imp = objeto("imp")
+        imp.keys().forEach { chave ->
+            val grupo = imp.optJSONObject(chave) ?: return@forEach
+            grupo.keys().forEach { if (bate(it)) n++ }
+        }
+        val extra = objeto("extra")
+        extra.optJSONArray("w")?.let { treinos ->
+            for (i in 0 until treinos.length()) if (bate(treinos.optJSONArray(i)?.optString(0).orEmpty())) n++
+        }
+        extra.optJSONObject("hrday")?.keys()?.forEach { if (bate(it)) n++ }
+        val exames = lista("exames")
+        for (i in 0 until exames.length()) if (bate(exames.optJSONArray(i)?.optString(0).orEmpty())) n++
+        return n
+    }
+
+    fun apagarPeriodo(prefixo: String) = synchronized(trava) {
+        fun fica(dia: String) = prefixo.isNotEmpty() && !dia.startsWith(prefixo)
+        fun limpar(grupo: JSONObject): JSONObject {
+            val saida = JSONObject()
+            grupo.keys().forEach { dia -> if (fica(dia)) saida.put(dia, grupo.get(dia)) }
+            return saida
+        }
+        val imp = objeto("imp")
+        imp.keys().asSequence().toList().forEach { chave ->
+            imp.optJSONObject(chave)?.let { imp.put(chave, limpar(it)) }
+        }
+        gravar("imp", imp.toString())
+        val extra = objeto("extra")
+        val treinos = extra.optJSONArray("w") ?: JSONArray()
+        val mantidos = JSONArray()
+        for (i in 0 until treinos.length()) {
+            val treino = treinos.optJSONArray(i) ?: continue
+            if (fica(treino.optString(0))) mantidos.put(treino)
+        }
+        extra.put("w", mantidos)
+        extra.put("hrday", limpar(extra.optJSONObject("hrday") ?: JSONObject()))
+        gravar("extra", extra.toString())
+        val exames = lista("exames")
+        val examesMantidos = JSONArray()
+        for (i in 0 until exames.length()) {
+            val item = exames.optJSONArray(i) ?: continue
+            if (fica(item.optString(0))) examesMantidos.put(item)
+        }
+        gravar("exames", examesMantidos.toString())
+        val estado = estado()
+        val del = estado.optJSONArray("del") ?: JSONArray()
+        var ja = false
+        for (i in 0 until del.length()) if (del.optString(i) == prefixo) ja = true
+        if (!ja) del.put(prefixo)
+        estado.put("del", del)
+        gravarEstado(estado)
+    }
+
     fun tamanho(): Long = pasta.listFiles()?.filter { it.isFile }?.sumOf { it.length() } ?: 0L
 
     /** O mesmo formato do backup da versão em HTML: uma chave por grupo de registros. */

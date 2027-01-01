@@ -78,7 +78,7 @@ internal fun TelaNativa(
         "escuro" -> true
         else -> isSystemInDarkTheme()
     }
-    val cores = if (escuro) coresEscuras else coresClaras
+    val cores = coresDoApp(escuro, ajusteDeCor(registros.estado))
     SideEffect { barras(escuro, cores.fundo.toArgb()) }
 
     val densidade = LocalDensity.current
@@ -91,7 +91,9 @@ internal fun TelaNativa(
         LocalDensity provides ampliada
     ) {
         if (pausado && prefs.borraFora) Box(Modifier.fillMaxSize().background(cores.fundo))
-        else Navegacao(dados, registros, aviso, sistema, aoAtualizar, somarAgua, lendoSaude)
+        else AberturaNativa(dados, registros, sistema, aoAtualizar) {
+            Navegacao(dados, registros, aviso, sistema, aoAtualizar, somarAgua, lendoSaude)
+        }
     }
 }
 
@@ -218,7 +220,8 @@ private fun Navegacao(
                     contentAlignment = Alignment.TopCenter
                 ) {
                     key(idioma, aba, area, treinosAbertos, sub) {
-                        LazyColumn(
+                        if (sub == "boasvindas") TelaBoasVindas(dados, registros, aoAtualizar, ::voltar)
+                        else LazyColumn(
                             Modifier.widthIn(max = if (treinosAbertos) 720.dp else 1100.dp).fillMaxSize().padding(start = if (deitado) 92.dp else 0.dp),
                             state = lista,
                             contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 20.dp, bottom = if (deitado) 32.dp else 124.dp)
@@ -245,7 +248,8 @@ private fun Navegacao(
                 }
             }
             val rolagem = { lista.firstVisibleItemIndex * 10000 + lista.firstVisibleItemScrollOffset }
-            if (deitado) Box(
+            if (sub == "boasvindas") Unit
+            else if (deitado) Box(
                 Modifier.align(Alignment.CenterStart).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Start + WindowInsetsSides.Vertical))
                     .padding(start = 10.dp, top = 6.dp, bottom = 6.dp).offset(x = recuo)
             ) {
@@ -273,7 +277,7 @@ private fun SubTela(
         sub == "pessoais" -> TelaPessoais(registros, dados, sistema, voltar, mudarEstado, aoAtualizar)
         sub == "conquistas" -> TelaConquistas(registros, voltar)
         sub == "saude" -> TelaSaude(registros, voltar, mudarEstado)
-        sub == "exames" -> TelaExames(registros, voltar) { sistema.abrirNoApp("exam") }
+        sub == "exames" -> TelaExames(registros, dados, voltar, aoAtualizar)
         sub == "pai" -> TelaPai(registros, dia, mudarDia, voltar)
         sub == "respiracao" -> TelaRespiracao(registros, dia, mudarDia, voltar)
         sub == "regularidade" -> TelaRegularidade(registros, dia, voltar)

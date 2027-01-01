@@ -519,7 +519,7 @@ internal fun TelaSaude(registros: Registros, voltar: () -> Unit, mudarEstado: ((
 }
 
 @Composable
-internal fun TelaExames(registros: Registros, voltar: () -> Unit, abrirNoApp: () -> Unit) {
+internal fun TelaExames(registros: Registros, dados: DadosNativos, voltar: () -> Unit, aoSalvar: () -> Unit) {
     val cores = LocalCores.current
     val lista = marcadores(registros)
     val ruins = lista.filter { it.situacao == "baixo" || it.situacao == "alto" }
@@ -572,6 +572,6 @@ internal fun TelaExames(registros: Registros, voltar: () -> Unit, abrirNoApp: ()
             Texto(t("Vacinas"), Letra.cartao)
             doses.forEach { Linha2("${it.nome} · ${t("dose %s", it.dose.ifEmpty { "–" })}", dataCompleta(it.dia)) }
         }
-        Inteira { BotaoTonal(t("Adicionar resultado no Meu Ritmo"), Modifier.fillMaxWidth(), simbolo = Simbolos.OPEN_IN_NEW, onClick = abrirNoApp) }
+        Inteira { AdicionarResultado(dados, registros, aoSalvar) }
     }
 }

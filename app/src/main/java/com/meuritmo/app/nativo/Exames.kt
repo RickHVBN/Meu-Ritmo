@@ -7,6 +7,16 @@ import java.time.LocalDate
 
 private data class Faixa(val minimo: Double?, val maximo: Double?, val nota: String)
 
+internal val nomesDeExame = listOf(
+    "Glicose em jejum", "Hemoglobina glicada", "Colesterol total", "Colesterol LDL", "Colesterol HDL",
+    "Colesterol VLDL", "Triglicerídeos", "TGO (AST)", "TGP (ALT)", "Gama GT", "Fosfatase alcalina"
+)
+
+internal val nomesDeCategoria = listOf(
+    "Colesterol e triglicerídeos", "Açúcar no sangue", "Fígado", "Rins e urina", "Tireoide",
+    "Sangue (hemograma)", "Vitaminas e minerais", "Coração", "Outros"
+)
+
 private val faixas = mapOf(
     "Glicose em jejum" to Faixa(70.0, 99.0, "Açúcar no sangue após jejum."),
     "Hemoglobina glicada" to Faixa(null, 5.6, "Média da glicose nos últimos 3 meses. De 5,7 a 6,4% indica pré-diabetes."),

@@ -30,6 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -55,6 +56,8 @@ internal interface Sistema {
     fun tamanhoDosArquivos(): Long
     fun escolherArquivo(tipos: Array<String>, resposta: (android.net.Uri?, String) -> Unit)
     fun version(): String = BuildConfig.VERSION_NAME
+    fun fecharApp()
+    fun pedirBackupEDepois(depois: () -> Unit)
 }
 
 private data class Pagina(val id: String, val icone: String, val titulo: String, val descricao: String)
@@ -111,7 +114,11 @@ internal fun Ajustes(abrir: (String) -> Unit) {
     }
 }
 
-private fun tituloDe(id: String) = if (id == "politicas") "Política e licença" else gruposDeAjustes.flatMap { it.second }.firstOrNull { it.id == id }?.titulo ?: "Ajustes"
+private fun tituloDe(id: String) = when (id) {
+    "politicas" -> "Política e licença"
+    "termos" -> "Termos e privacidade"
+    else -> gruposDeAjustes.flatMap { it.second }.firstOrNull { it.id == id }?.titulo ?: "Ajustes"
+}
 
 @Composable
 internal fun PaginaDeAjuste(
@@ -127,7 +134,7 @@ internal fun PaginaDeAjuste(
         }
         Bloco {
             when (id) {
-                "aparencia" -> Temas(registros, mudarEstado, sistema)
+                "aparencia" -> Temas(registros, mudarEstado, ir)
                 "personalizacao" -> Personalizacao(registros, mudarEstado)
                 "animacoes" -> Animacoes(registros, mudarEstado)
                 "idioma" -> Opcoes(listOf("sistema" to t("Seguir o celular"), "pt" to t("Português"), "en" to "English", "es" to "Español"), Idioma.escolha) { sistema.mudarIdioma(it) }
@@ -136,15 +143,16 @@ internal fun PaginaDeAjuste(
                 "recup" -> Recuperacao(registros, mudarEstado)
                 "fav" -> Favorita(registros, mudarEstado)
                 "broto" -> AjustesDoBroto(registros, mudarEstado, ir)
-                "privacidade" -> Privacidade(registros, mudarEstado)
+                "privacidade" -> Privacidade(registros, mudarEstado, ir)
                 "conexao" -> Conexao(registros, sistema, mudarEstado, lendoSaude, andamentoSaude)
                 "dados" -> if (dados != null) ImportarDados(dados, sistema, aoImportar) else Importar(sistema)
                 "backup" -> Backup(sistema)
-                "armaz" -> Armazenamento(registros, sistema)
+                "armaz" -> if (dados != null) Armazenamento(registros, dados, sistema, aoImportar) else Armazenamento(registros, null, sistema, aoImportar)
                 "lembretes" -> Notificacoes(registros, sistema, mudarEstado)
                 "unid" -> UnidadesDeMedida(registros, mudarEstado)
                 "versao" -> Sobre(sistema) { ir("cfg/politicas") }
                 "politicas" -> PoliticaELicenca()
+                "termos" -> TermosAceitos()
                 else -> ir("cfg")
             }
         }
@@ -160,18 +168,19 @@ private fun mudarGrupo(mudarEstado: ((JSONObject) -> Unit) -> Unit, grupo: Strin
 }
 
 @Composable
-private fun Temas(registros: Registros, mudarEstado: ((JSONObject) -> Unit) -> Unit, sistema: Sistema) {
+private fun Temas(registros: Registros, mudarEstado: ((JSONObject) -> Unit) -> Unit, ir: (String) -> Unit) {
     val prefs = registros.prefs
+    val ajuste = ajusteDeCor(registros.estado)
+    val escuro = LocalCores.current.fundo.luminance() < 0.5f
     Secao(t("Tema"))
     Opcoes(listOf("auto" to t("Automático (do aparelho)"), "claro" to t("Claro"), "escuro" to t("Escuro")), prefs.tema) {
         mudarGrupo(mudarEstado, "visual", "tema", it)
     }
     Secao(t("Tamanho do texto"))
     Opcoes(listOf("90" to t("Menor"), "100" to t("Normal"), "115" to t("Maior")), prefs.fonte.toString()) { v -> mudarEstado { it.put("fonte", v.toInt()) } }
+    PaletaDeCores(ajuste, escuro) { novo -> mudarEstado { gravarAjusteDeCor(it, novo) } }
     Espaco()
-    Aviso(t("Paleta de cores, estilo e contraste continuam no ícone Meu Ritmo."))
-    Espaco()
-    BotaoTonal(t("Abrir no Meu Ritmo"), Modifier.fillMaxWidth(), simbolo = Simbolos.OPEN_IN_NEW) { sistema.abrirNoApp("aparencia") }
+    BotaoTonal(t("Abrir a tela de boas-vindas"), Modifier.fillMaxWidth()) { ir("boasvindas") }
 }
 
 @Composable
@@ -426,7 +435,7 @@ private fun Dado(nome: String, valor: String, forma: RoundedCornerShape) {
 }
 
 @Composable
-private fun Privacidade(registros: Registros, mudarEstado: ((JSONObject) -> Unit) -> Unit) {
+private fun Privacidade(registros: Registros, mudarEstado: ((JSONObject) -> Unit) -> Unit, ir: (String) -> Unit) {
     val cores = LocalCores.current
     val prefs = registros.prefs
     Cartao(cor = cores.recipiente) {
@@ -451,6 +460,8 @@ private fun Privacidade(registros: Registros, mudarEstado: ((JSONObject) -> Unit
     }
     Secao(t("Bom saber"))
     Aviso(t("Ocultar só esconde os cartões. Os dados continuam no arquivo, sem proteção por senha."))
+    Espaco()
+    BotaoTonal(t("Termos e privacidade"), Modifier.fillMaxWidth()) { ir("cfg/termos") }
 }
 
 private val gruposDaSaude = listOf(
@@ -650,7 +661,7 @@ private fun Backup(sistema: Sistema) {
 }
 
 @Composable
-private fun Armazenamento(registros: Registros, sistema: Sistema) {
+private fun Armazenamento(registros: Registros, dados: DadosNativos?, sistema: Sistema, aoAtualizar: () -> Unit) {
     val cores = LocalCores.current
     val contexto = LocalContext.current
     val bytes = remember(registros) { sistema.tamanhoDosArquivos() }
@@ -675,9 +686,7 @@ private fun Armazenamento(registros: Registros, sistema: Sistema) {
         }
     }
     Secao(t("Apagar dados"))
-    Aviso(t("Apagar por dia, mês, ano ou tudo continua no ícone Meu Ritmo, que pede confirmação."))
-    Espaco()
-    BotaoTonal(t("Abrir no Meu Ritmo"), Modifier.fillMaxWidth(), simbolo = Simbolos.OPEN_IN_NEW) { sistema.abrirNoApp("armaz") }
+    if (dados != null) ApagarDados(dados, sistema, aoAtualizar)
 }
 
 @Composable
