@@ -67,6 +67,7 @@ public class MainActivity extends ComponentActivity {
         int fundo = (getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
                 == android.content.res.Configuration.UI_MODE_NIGHT_YES ? Color.parseColor("#141218") : Color.parseColor("#fef7ff");
         web.setBackgroundColor(fundo);
+        web.setOverScrollMode(android.view.View.OVER_SCROLL_NEVER);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
