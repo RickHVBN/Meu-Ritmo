@@ -85,6 +85,11 @@ public class Lembretes {
             agendarLista(c, alarme, p, h, "atencao");
             agendarLista(c, alarme, p, h, "remedios");
             agendarLista(c, alarme, p, h, "consultas");
+            if (p.getBoolean("bebidas", false)) {
+                int[] janela = janelaAgua(p);
+                Calendar borda = proximaBorda(janela[0], janela[1]);
+                agendarMillis(c, alarme, "agua-borda", borda.getTimeInMillis());
+            }
         } catch (Exception ignored) {
             if (p.getBoolean("bebidas", false)) {
                 Calendar quando = proximaBorda(p.getInt("inicio", 8), p.getInt("fim", 22));
@@ -135,13 +140,25 @@ public class Lembretes {
     }
 
     private static void cancelarAgenda(Context c, AlarmManager alarme) {
-        for (String qual : new String[]{"bebidas", "atencao", "remedios", "consultas", "backup"}) {
-            alarme.cancel(pendente(c, qual));
-            for (int hora = 0; hora < 24; hora++) {
-                alarme.cancel(pendente(c, qual + "-" + hora));
-                for (int minuto = 0; minuto < 60; minuto++) alarme.cancel(pendente(c, qual + "-" + hora + "-" + minuto));
+        SharedPreferences p = prefs(c);
+        String anterior = p.getString("agenda", "");
+        if (!anterior.isEmpty()) {
+            for (String qual : anterior.split("\n")) {
+                if (!qual.isEmpty()) alarme.cancel(pendente(c, qual));
             }
         }
+        for (String qual : new String[]{"bebidas", "atencao", "remedios", "consultas", "backup", "agua-borda"}) {
+            alarme.cancel(pendente(c, qual));
+            for (int hora = 0; hora < 24; hora++) alarme.cancel(pendente(c, qual + "-" + hora));
+        }
+        p.edit().putString("agenda", "").apply();
+    }
+
+    private static void lembrarAgenda(Context c, String qual) {
+        SharedPreferences p = prefs(c);
+        String atual = p.getString("agenda", "");
+        if (("\n" + atual + "\n").contains("\n" + qual + "\n")) return;
+        p.edit().putString("agenda", atual.isEmpty() ? qual : atual + "\n" + qual).apply();
     }
 
     static void sincronizar(Context c) {
@@ -224,18 +241,32 @@ public class Lembretes {
     }
 
     private static boolean noHorario(SharedPreferences p) {
+        int[] janela = janelaAgua(p);
+        int agora = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
+        return agora >= janela[0] && agora < janela[1];
+    }
+
+    private static int[] janelaAgua(SharedPreferences p) {
+        int ini = p.getInt("inicio", 8);
+        int fim = p.getInt("fim", 22);
         try {
-            String json = p.getString("horarios", "{}");
-            org.json.JSONObject h = new org.json.JSONObject(json);
-            if (!h.has("bebidas")) return naJanela(p);
-            org.json.JSONArray arr = h.optJSONArray("bebidas");
-            if (arr == null) return naJanela(p);
-            int agora = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
-            for (int i = 0; i < arr.length(); i++) if (arr.optInt(i) == agora) return true;
-            return false;
-        } catch (Exception e) {
-            return naJanela(p);
-        }
+            org.json.JSONArray arr = new org.json.JSONObject(p.getString("horarios", "{}")).optJSONArray("bebidas");
+            if (arr != null && arr.length() > 0) {
+                int primeiro = 24, ultimo = -1;
+                for (int i = 0; i < arr.length(); i++) {
+                    int[] hm = horaMinuto(arr.opt(i));
+                    if (hm == null) continue;
+                    if (hm[0] < primeiro) primeiro = hm[0];
+                    if (hm[0] > ultimo) ultimo = hm[0];
+                }
+                if (ultimo >= 0) {
+                    ini = primeiro;
+                    fim = Math.min(24, Math.max(fim, ultimo + 1));
+                }
+            }
+        } catch (Exception ignored) {}
+        if (fim <= ini) fim = Math.min(24, ini + 1);
+        return new int[]{ini, fim};
     }
 
     static Notification minimo(Context c) {
@@ -317,10 +348,7 @@ public class Lembretes {
     }
 
     private static boolean naJanela(SharedPreferences p) {
-        int h = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
-        int ini = p.getInt("inicio", 8);
-        int fim = p.getInt("fim", 22);
-        return h >= ini && h < fim;
+        return noHorario(p);
     }
 
     private static Calendar proximaBorda(int ini, int fim) {
@@ -357,6 +385,7 @@ public class Lembretes {
     }
 
     private static void agendarMillis(Context c, AlarmManager alarme, String qual, long quando) {
+        lembrarAgenda(c, qual);
         PendingIntent pi = pendente(c, qual);
         try {
             if (Build.VERSION.SDK_INT >= 31 && alarme.canScheduleExactAlarms())

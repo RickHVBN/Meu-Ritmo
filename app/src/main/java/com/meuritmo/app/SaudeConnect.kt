@@ -21,6 +21,8 @@ import androidx.health.connect.client.records.SleepSessionRecord
 import androidx.health.connect.client.records.StepsRecord
 import androidx.health.connect.client.records.TotalCaloriesBurnedRecord
 import androidx.health.connect.client.records.WeightRecord
+import androidx.health.connect.client.aggregate.AggregateMetric
+import androidx.health.connect.client.request.AggregateRequest
 import androidx.health.connect.client.request.ReadRecordsRequest
 import androidx.health.connect.client.time.TimeRangeFilter
 import kotlinx.coroutines.runBlocking
@@ -130,6 +132,7 @@ class SaudeConnect(private val context: Context) {
         val total = mutableMapOf<String, Double>()
         val sono = mutableMapOf<String, Double>()
         val noite = mutableMapOf<String, JSONArray>()
+        val noiteSessao = mutableMapOf<String, SleepSessionRecord>()
         val peso = mutableMapOf<String, Double>()
         val ox = mutableMapOf<String, MutableList<Double>>()
         val fcSoma = mutableMapOf<String, Double>()
@@ -235,6 +238,7 @@ class SaudeConnect(private val context: Context) {
             val atual = noite[d]
             if (atual == null || len > atual.getInt(1)) {
                 noite[d] = JSONArray().put(minutos(r.startTime)).put(len).put(fases(r))
+                noiteSessao[d] = r
             }
         }
         cada(WeightRecord::class, "peso", { it.time }) { r -> peso[dia(r.time)] = r.weight.inKilograms }
@@ -288,13 +292,7 @@ class SaudeConnect(private val context: Context) {
         porDia("kcal", kcal, 0)
         porDia("sleep", sono, 1)
         porDia("weight", peso, 1)
-        val minutosDia = mutableMapOf<String, Int>()
-        for (i in 0 until treinos.length()) {
-            val a = treinos.getJSONArray(i)
-            val d = a.getString(0)
-            minutosDia[d] = (minutosDia[d] ?: 0) + a.getInt(2)
-        }
-        porDia("min", minutosDia, 0)
+        // Os minutos do dia saem das sessões, preenchidas mais abaixo.
         porDia("spo2", ox.mapValues { it.value.average() }, 0)
         porDia("fc", fcN.mapValues { (fcSoma[it.key] ?: 0.0) / it.value }, 0)
         val basal = mutableMapOf<String, Double>()
@@ -323,28 +321,55 @@ class SaudeConnect(private val context: Context) {
                     hrSonoN[d] = (hrSonoN[d] ?: 0) + 1
                 }
             }
-            val oxSono = oxAmostra.filter { (quando, _) -> !quando.isBefore(sonoReg.startTime) && quando.isBefore(sonoReg.endTime) }.map { it.second }
-            if (oxSono.isNotEmpty()) ox.getOrPut(d) { mutableListOf() }.addAll(oxSono)
         }
         porDia("hr", hrSonoN.mapValues { (hrSono[it.key] ?: 0.0) / it.value }, 0)
+        val noitesSerie = JSONObject()
+        for ((d, sonoReg) in noiteSessao) {
+            val serie = JSONObject()
+            val bat = faixas(fcAmostra.map { it.first to it.second.toDouble() }, sonoReg.startTime, sonoReg.endTime)
+            val oxi = faixas(oxAmostra, sonoReg.startTime, sonoReg.endTime)
+            if (bat.any { it > 0 }) serie.put("h", JSONArray(bat))
+            if (oxi.count { it > 0 } >= 5) {
+                serie.put("o", JSONArray(oxi))
+                val baixos = oxAmostra.count { (quando, v) -> v < 90 && !quando.isBefore(sonoReg.startTime) && quando.isBefore(sonoReg.endTime) }
+                serie.put("low", baixos * 60)
+            }
+            if (serie.length() > 0) noitesSerie.put(d, serie)
+        }
+        if (noitesSerie.length() > 0) diasJson.put("sn", noitesSerie)
 
         for (ex in exercicios) {
             val d = dia(ex.endTime)
             val min = ((ex.endTime.epochSecond - ex.startTime.epochSecond) / 60).toInt().coerceAtLeast(1)
             val t = ex.startTime.atZone(zona)
-            val kmSessao = somaTrecho(kmTrecho, ex.startTime, ex.endTime)
-            val kcalSessao = somaTrecho(kcalTrecho, ex.startTime, ex.endTime)
-            val passosSessao = somaTrecho(passosTrecho.map { Triple(it.first, it.second, it.third.toDouble()) }, ex.startTime, ex.endTime)
-            val bat = fcAmostra.filter { (quando, _) -> !quando.isBefore(ex.startTime) && !quando.isAfter(ex.endTime) }.map { it.second.toInt() }
+            var kmSessao = somaTrecho(kmTrecho, ex.startTime, ex.endTime)
+            var kcalSessao = somaTrecho(kcalTrecho, ex.startTime, ex.endTime)
+            var passosSessao = somaTrecho(passosTrecho.map { Triple(it.first, it.second, it.third.toDouble()) }, ex.startTime, ex.endTime)
+            var bat = fcAmostra.filter { (quando, _) -> !quando.isBefore(ex.startTime) && !quando.isAfter(ex.endTime) }.map { it.second.toInt() }
+            val agg = agregarTreino(client, granted, ex.startTime, ex.endTime)
+            if (kmSessao < 0.01) agg.km?.let { kmSessao = it }
+            if (kcalSessao < 1) agg.kcal?.let { kcalSessao = it }
+            if (passosSessao < 1) agg.passos?.let { passosSessao = it }
+            if (bat.size < 2 && agg.bpm != null) bat = listOf(agg.bpm, agg.bpmMax ?: agg.bpm)
             val o = JSONObject()
             o.put("at", "%02d:%02d".format(t.hour, t.minute))
             o.put("km", Math.round(kmSessao * 100.0) / 100.0)
             o.put("passos", Math.round(passosSessao))
-            if (bat.isNotEmpty()) o.put("hr", JSONArray(bat))
+            if (bat.isNotEmpty()) {
+                val passo = (bat.size / 80).coerceAtLeast(1)
+                o.put("hr", JSONArray(bat.filterIndexed { i, _ -> i % passo == 0 }))
+            }
             ex.title?.takeIf { it.isNotBlank() }?.let { o.put("titulo", it) }
             val nome = ex.title?.takeIf { it.isNotBlank() } ?: nomeTreino(ex.exerciseType)
             treinos.put(JSONArray().put(d).put(nome).put(min).put(Math.round(kcalSessao)).put("Conexão Saúde").put(o))
         }
+        val minutosDia = mutableMapOf<String, Int>()
+        for (i in 0 until treinos.length()) {
+            val a = treinos.getJSONArray(i)
+            val d = a.getString(0)
+            minutosDia[d] = (minutosDia[d] ?: 0) + a.getInt(2)
+        }
+        porDia("min", minutosDia, 0)
 
         val horas = JSONObject()
         (horaPassos.keys + horaKcal.keys + minutoPassos.keys).forEach { d ->
@@ -424,6 +449,55 @@ class SaudeConnect(private val context: Context) {
             somar(d, Math.round(parte))
             if (!corte.isBefore(fim) || !corte.isAfter(t)) break
             t = corte
+        }
+    }
+
+    private fun faixas(amostras: List<Pair<Instant, Double>>, ini: Instant, fim: Instant, n: Int = 48): List<Int> {
+        val soma = DoubleArray(n)
+        val cont = IntArray(n)
+        val dur = (fim.epochSecond - ini.epochSecond).coerceAtLeast(1)
+        for ((quando, valor) in amostras) {
+            if (quando.isBefore(ini) || !quando.isBefore(fim)) continue
+            val i = (((quando.epochSecond - ini.epochSecond) * n) / dur).toInt().coerceIn(0, n - 1)
+            soma[i] += valor
+            cont[i]++
+        }
+        return List(n) { i -> if (cont[i] == 0) 0 else Math.round(soma[i] / cont[i]).toInt() }
+    }
+
+    private data class AggTreino(val km: Double?, val kcal: Double?, val passos: Double?, val bpm: Int?, val bpmMax: Int?)
+
+    private suspend fun agregarTreino(client: HealthConnectClient, granted: Set<String>, ini: Instant, fim: Instant): AggTreino {
+        val metricas = mutableSetOf<AggregateMetric<*>>()
+        if (granted.contains(HealthPermission.getReadPermission(DistanceRecord::class))) metricas.add(DistanceRecord.DISTANCE_TOTAL)
+        if (granted.contains(HealthPermission.getReadPermission(ActiveCaloriesBurnedRecord::class))) metricas.add(ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL)
+        if (granted.contains(HealthPermission.getReadPermission(StepsRecord::class))) metricas.add(StepsRecord.COUNT_TOTAL)
+        if (granted.contains(HealthPermission.getReadPermission(HeartRateRecord::class))) {
+            metricas.add(HeartRateRecord.BPM_AVG)
+            metricas.add(HeartRateRecord.BPM_MAX)
+        }
+        if (metricas.isEmpty() || !fim.isAfter(ini)) return AggTreino(null, null, null, null, null)
+        return try {
+            val r = client.aggregate(AggregateRequest(metricas, TimeRangeFilter.between(ini, fim)))
+            val km = r[DistanceRecord.DISTANCE_TOTAL]?.inKilometers
+            var kcal = r[ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL]?.inKilocalories
+            if ((kcal ?: 0.0) < 1.0 && granted.contains(HealthPermission.getReadPermission(TotalCaloriesBurnedRecord::class))) {
+                try {
+                    val total = client.aggregate(
+                        AggregateRequest(setOf(TotalCaloriesBurnedRecord.ENERGY_TOTAL), TimeRangeFilter.between(ini, fim))
+                    )[TotalCaloriesBurnedRecord.ENERGY_TOTAL]?.inKilocalories
+                    if (total != null && total > 1.0) kcal = total
+                } catch (_: Exception) {}
+            }
+            AggTreino(
+                km,
+                kcal,
+                r[StepsRecord.COUNT_TOTAL]?.toDouble(),
+                r[HeartRateRecord.BPM_AVG]?.toInt(),
+                r[HeartRateRecord.BPM_MAX]?.toInt()
+            )
+        } catch (_: Exception) {
+            AggTreino(null, null, null, null, null)
         }
     }
 

@@ -1,10 +1,10 @@
-# Meu Ritmo 0.1.105.27
+# Meu Ritmo 0.1.105.28
 
-APK desta versão: `Meu-Ritmo-0.1.105.27.-.Beta.Estavel.Publica.apk`  
+O APK desta versão ainda não foi gerado.  
 Pacote: `com.meuritmo.app`  
-Código de versão: `1105021`
+Código de versão: `1105022`
 
-Beta estável pública. Esta versão corrige lembretes que não chegavam, alinha as categorias de notificação com o Android, tira a tela roxa ao voltar do segundo plano, esmaece a troca de telas e passa a mostrar fases do sono, oxigênio e batimentos do sono, passos minuto a minuto e os dados do exercício lidos na Conexão Saúde.
+A água volta para a notificação ao vivo durante o horário dos lembretes. Escolher um horário deixa de travar a tela. A leitura da Conexão Saúde atualiza o app sem reiniciar. Oxigênio e batimentos do sono entram nos gráficos que a tela de sono já tem. A abertura não pula com o toque e segue em movimento enquanto o app carrega. O treino passa a mostrar distância, calorias, passos e batimentos quando esses registros existem. A Conexão Saúde não oferece estresse: essa nota continua vindo do arquivo do Samsung Health.
 
 Na primeira abertura, o app mostra os termos e a privacidade. Dá para concordar ou discordar e fechar o app. Os dados ficam no celular. Eu não recebo, não coleto e não salvo os dados de quem usa. Detalhe em [Privacidade](PRIVACIDADE.md) e [Termos](TERMOS.md).
 
@@ -31,6 +31,7 @@ O Broto é o mascote. O desenho dele não muda sem pedido. Ele consulta o que j�
 
 ## Novidades até esta versão
 
+- **0.1.105.28.** Notificação ao vivo da água, horário sem travar, leitura da Conexão Saúde sem reiniciar, gráficos de sono já existentes, abertura sem pulo e dados do treino.
 - **0.1.105.27.** Beta estável pública. Lembretes no horário marcado, categorias de notificação iguais no app e no Android, volta do segundo plano sem tela roxa, esmaecimento entre telas, e dados de sono, passos por minuto e exercícios vindos da Conexão Saúde.
 - **0.1.105.26.** Termos e privacidade na primeira abertura, com opção de concordar ou de discordar e fechar o app. Política e licença em Sobre o app. Boas-vindas mais simples, com nome e sobrenome, saudação animada e agradecimento com o link do Telegram. Notificações redesenhadas. Água, atenção plena, medicamentos e consultas aceitam um ou mais horários. Ajustes agrupados em blocos, com Notificações em Geral.
 - **0.1.105.10.** Widget de atividade no contrato da lista nativa da Samsung (categoria da tela de bloqueio, estilo monotone). 1×1 e 2×1, fundo transparente.
@@ -44,4 +45,4 @@ O Broto é o mascote. O desenho dele não muda sem pedido. Ele consulta o que j�
 - **0.1.101.4.** Conexão Saúde nos Ajustes.
 - **0.1.100.4.** Primeira versão em APK.
 
-Para instalar por cima, use um `versionCode` maior que o que já está no celular. Esta build é a `1105021`. A assinatura tem de ser a mesma chave de sempre, que não está no Git.
+Para instalar por cima, use um `versionCode` maior que o que já está no celular. Esta build é a `1105022`. A assinatura tem de ser a mesma chave de sempre, que não está no Git.

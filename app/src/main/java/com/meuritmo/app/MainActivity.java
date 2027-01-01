@@ -153,7 +153,7 @@ public class MainActivity extends ComponentActivity {
         Lembretes.aplicar(this);
         pedirPermissoes();
         pedirAlarmeExato();
-        String url = "https://appassets.androidplatform.net/assets/www/index.html?v=1105021";
+        String url = "https://appassets.androidplatform.net/assets/www/index.html?v=1105022";
         if (savedInstanceState == null) url += "&abre=1";
         web.loadUrl(url);
     }
@@ -355,7 +355,10 @@ public class MainActivity extends ComponentActivity {
                     if (o.has(k)) e.putBoolean(k, o.optBoolean(k));
                 for (String k : new String[]{"inicio", "fim", "horaAtencao"})
                     if (o.has(k)) e.putInt(k, o.optInt(k));
-                if (o.has("horarios")) e.putString("horarios", o.optString("horarios", "{}"));
+                if (o.has("horarios")) {
+                    Object horarios = o.opt("horarios");
+                    e.putString("horarios", horarios == null ? "{}" : horarios.toString());
+                }
                 e.apply();
                 Lembretes.aplicar(MainActivity.this);
             } catch (Exception ignored) {}
