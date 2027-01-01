@@ -37,10 +37,11 @@ import org.json.JSONObject
 import java.time.Instant
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
+import java.util.PriorityQueue
 import kotlin.reflect.KClass
 
 /** Lê os tipos da Conexão Saúde que ainda não têm tela própria e guarda uma cópia local. */
-class SaudeOutros(private val zona: ZoneId) {
+class SaudeOutros(private val zona: ZoneId, private val nomeTreino: (Int) -> String) {
     suspend fun ler(
         client: HealthConnectClient,
         granted: Set<String>,
@@ -53,7 +54,7 @@ class SaudeOutros(private val zona: ZoneId) {
         suspend fun <T : Record> puxar(tipo: KClass<T>, nome: String, quando: (T) -> Instant, valor: (T) -> Any?) {
             if (!granted.contains(HealthPermission.getReadPermission(tipo))) return
             aviso("Lendo $nome…")
-            val itens = JSONArray()
+            val recentes = PriorityQueue<Pair<Instant, JSONArray>>(compareBy { it.first })
             var n = 0
             var cursor = inicio
             while (cursor.isBefore(limite)) {
@@ -71,7 +72,7 @@ class SaudeOutros(private val zona: ZoneId) {
                             if (marca.isBefore(cursor) || !marca.isBefore(fim)) continue
                             n++
                             regs++
-                            if (itens.length() < 400) {
+                            if (recentes.size < LIMITE || marca.isAfter(recentes.peek()!!.first)) {
                                 val linha = JSONArray()
                                 linha.put(marca.atZone(zona).toLocalDateTime().toString())
                                 when (val v = valor(r)) {
@@ -79,7 +80,8 @@ class SaudeOutros(private val zona: ZoneId) {
                                     is Number -> linha.put(v)
                                     else -> linha.put(v.toString())
                                 }
-                                itens.put(linha)
+                                recentes.add(marca to linha)
+                                if (recentes.size > LIMITE) recentes.poll()
                             }
                         }
                         token = resp.pageToken
@@ -89,6 +91,8 @@ class SaudeOutros(private val zona: ZoneId) {
                 } while (token != null)
                 cursor = fim
             }
+            val itens = JSONArray()
+            recentes.sortedBy { it.first }.forEach { itens.put(it.second) }
             if (n > 0) saida.put(nome, JSONObject().put("n", n).put("itens", itens))
         }
 
@@ -97,7 +101,7 @@ class SaudeOutros(private val zona: ZoneId) {
         puxar(PowerRecord::class, "potencia", { it.startTime }) { media(it.samples.map { s -> s.power.inWatts }) }
         puxar(SpeedRecord::class, "velocidade", { it.startTime }) { media(it.samples.map { s -> s.speed.inKilometersPerHour }) }
         puxar(Vo2MaxRecord::class, "vo2", { it.time }) { Math.round(it.vo2MillilitersPerMinuteKilogram * 10.0) / 10.0 }
-        puxar(PlannedExerciseSessionRecord::class, "plano", { it.startTime }) { it.title ?: it.exerciseType.toString() }
+        puxar(PlannedExerciseSessionRecord::class, "plano", { it.startTime }) { it.title?.takeIf { t -> t.isNotBlank() } ?: nomeTreino(it.exerciseType) }
         puxar(StepsCadenceRecord::class, "cadenciaPassos", { it.startTime }) { media(it.samples.map { s -> s.rate }) }
         puxar(CyclingPedalingCadenceRecord::class, "cadenciaPedal", { it.startTime }) { media(it.samples.map { s -> s.revolutionsPerMinute }) }
         puxar(MindfulnessSessionRecord::class, "mindfulness", { it.startTime }) {
@@ -132,6 +136,10 @@ class SaudeOutros(private val zona: ZoneId) {
         puxar(CervicalMucusRecord::class, "muco", { it.time }) { it.appearance }
         puxar(OvulationTestRecord::class, "ovulacao", { it.time }) { it.result }
         return saida to regs
+    }
+
+    private companion object {
+        const val LIMITE = 400
     }
 
     private fun media(v: List<Double>): Double? {
