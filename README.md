@@ -2,7 +2,7 @@
 
 O Meu Ritmo (`com.meuritmo.app`) é um app pessoal de saúde para Android. Ele mostra, neste celular, o ritmo do dia: passos, movimento, calorias, sono, coração, peso, altura, oxigênio, água e os lembretes que a própria pessoa configurou.
 
-A versão de partida deste repositório é 0.1.105.53 (versionCode 1105047). A versão nativa pode aparecer em português, inglês ou espanhol. A interface atual continua em `app/src/main/assets/www/index.html`. As primeiras telas nativas estão em `app/src/main/java/com/meuritmo/app/nativo/`.
+A versão de partida deste repositório é 0.1.105.54 (versionCode 1105048). A versão nativa pode aparecer em português, inglês ou espanhol. A interface atual continua em `app/src/main/assets/www/index.html`. As primeiras telas nativas estão em `app/src/main/java/com/meuritmo/app/nativo/`.
 
 ## O que ele faz
 
@@ -49,7 +49,7 @@ O que já estava na Conexão Saúde continua lá, porque esses registros pertenc
 
 Se algum dia o app passar a sair do aparelho, guardar dado em outro lugar ou enviar algo para mim, eu aviso antes.
 
-O código é distribuído sob a GPL 3 (arquivo LICENSE). O nome, o ícone e o Broto seguem o que está nos termos. Em Sobre o app, a versão nativa mostra as novidades e a tela Política e licença, com privacidade, termos de uso e a GPL 3.
+O código é distribuído sob a GPL 3 (arquivo LICENSE). O nome, o ícone e o Broto seguem o que está nos termos. Em Sobre o app, a versão nativa mostra as novidades e a tela Política e licença, com privacidade, termos de uso e a GPL 3. A versão nativa também tem a paleta, o estilo e o contraste dos Temas, o apagar de dados, o adicionar resultado de exame, os termos da primeira abertura e a tela de boas-vindas.
 
 - [Privacidade](PRIVACIDADE.md)
 - [Termos de uso](TERMOS.md)
