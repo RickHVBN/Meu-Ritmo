@@ -571,7 +571,7 @@ class SaudeConnect(private val context: Context) {
         }
         porDia("min", minutosDia, 0)
         if (horas.length() > 0) diasJson.put("hora", horas)
-        val extra = SaudeOutros(zona).ler(client, granted, inicio, limite) { avisar(it) }
+        val extra = SaudeOutros(zona, ::nomeTreino).ler(client, granted, inicio, limite) { avisar(it) }
         regs += extra.second
         val gps = JSONObject()
         for (i in 0 until treinos.length()) {
