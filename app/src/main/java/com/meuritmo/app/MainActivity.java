@@ -52,6 +52,8 @@ public class MainActivity extends ComponentActivity {
     private String nomeCopia = "meu-ritmo-backup.json";
     private String tipoCopia = "application/json";
     private SaudeConnect saude;
+    private DadosDisco dados;
+    private volatile String leituraJson = "";
     private final ActivityResultLauncher<Set<String>> pedirSaude = registerForActivityResult(SaudeConnect.contrato(), ok -> avisarSaude("hcDepoisPermissao"));
 
     @Override
@@ -83,6 +85,8 @@ public class MainActivity extends ComponentActivity {
         web.addJavascriptInterface(new Notif(), "AndroidNotif");
         web.addJavascriptInterface(new Widget(), "AndroidWidget");
         web.addJavascriptInterface(new App(), "AndroidApp");
+        dados = new DadosDisco(this);
+        web.addJavascriptInterface(dados, "AndroidDados");
         web.setSaveEnabled(false);
         saude = new SaudeConnect(this);
         saude.definirAndamento(msg -> {
@@ -153,7 +157,7 @@ public class MainActivity extends ComponentActivity {
         Lembretes.aplicar(this);
         pedirPermissoes();
         pedirAlarmeExato();
-        String url = "https://appassets.androidplatform.net/assets/www/index.html?v=1105027";
+        String url = "https://appassets.androidplatform.net/assets/www/index.html?v=1105029";
         if (savedInstanceState == null) url += "&abre=1";
         web.loadUrl(url);
     }
@@ -340,9 +344,23 @@ public class MainActivity extends ComponentActivity {
                 String json;
                 try { json = saude.lerBloqueante(); }
                 catch (Throwable e) { json = "{\"erro\":\"Não consegui ler a Conexão Saúde.\"}"; }
-                String chamada = "window.hcReceber&&window.hcReceber(" + JSONObject.quote(json) + ")";
-                if (web != null) web.post(() -> web.evaluateJavascript(chamada, null));
+                leituraJson = json == null ? "{\"erro\":\"Não consegui ler a Conexão Saúde.\"}" : json;
+                if (web == null) return;
+                web.post(() -> {
+                    try { web.evaluateJavascript("window.hcReceberArquivo&&window.hcReceberArquivo()", null); }
+                    catch (Throwable ignored) {}
+                });
             }).start();
+        }
+
+        @JavascriptInterface public int tamanhoLeitura() {
+            return leituraJson.length();
+        }
+
+        @JavascriptInterface public String trechoLeitura(int inicio, int n) {
+            String texto = leituraJson;
+            if (texto == null || inicio < 0 || n <= 0 || inicio >= texto.length()) return "";
+            return texto.substring(inicio, Math.min(texto.length(), inicio + n));
         }
     }
 

@@ -1,8 +1,10 @@
-# Meu Ritmo 0.1.105.33
+# Meu Ritmo 0.1.105.35
 
 O APK desta versão ainda não foi gerado.  
 Pacote: `com.meuritmo.app`  
-Código de versão: `1105027`
+Código de versão: `1105029`
+
+A leitura da Conexão Saúde resume os registros enquanto lê, sem guardar todas as amostras na memória. O resultado chega à tela em partes. Os registros grandes ficam em arquivo no aparelho. O backup inclui esses registros e os dados novos da Conexão Saúde.
 
 A atualização da Conexão Saúde deixa de fechar o app. Os widgets das telas novas entram no início: sinais, medidas, movimento, nutrição, mindfulness e ciclo.
 
@@ -35,6 +37,8 @@ O Broto é o mascote. O desenho dele não muda sem pedido. Ele consulta o que j�
 
 ## Novidades até esta versão
 
+- **0.1.105.35.** A leitura da Conexão Saúde usa menos memória, os registros grandes ficam em arquivo e o backup inclui esses registros.
+- **0.1.105.34.** As telas e os widgets dos dados novos voltam a aparecer. O esmaecimento entre telas e a sincronização dos lembretes voltam a funcionar.
 - **0.1.105.33.** A leitura da Conexão Saúde não fecha o app, e os widgets das telas novas aparecem no início.
 - **0.1.105.32.** Gráfico e registros de frequência cardíaca vindos da Conexão Saúde.
 - **0.1.105.31.** Gráficos de passos e tempo ativo, total de calorias e dados do treino importado.
