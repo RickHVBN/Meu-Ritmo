@@ -1,6 +1,9 @@
 package com.meuritmo.app.nativo
 
-import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -168,24 +171,31 @@ private fun CartaoDeRecordes(registros: Registros, irAoDia: (String) -> Unit) {
         return
     }
     val temDado = passos != null && passos.value > 0
-    val fala = if (temDado) t("Lembra do dia %s? Você andou %s passos!", dataCompleta(passos!!.key), num(passos.value)) + "|" + t("Esse ainda é o seu recorde.")
+    val outros = lista.filter { it.nome != "Mais passos" && it.valor != "–" && it.valor.isNotEmpty() }
+    val fala = if (temDado) t("Seu recorde de passos é %s, no dia %s.", num(passos!!.value), dataCompleta(passos.key)) + "|" + when {
+        outros.size >= 2 -> t("%s: %s, em %s. %s: %s.", t(outros[0].nome), outros[0].valor, outros[0].detalhe, t(outros[1].nome), outros[1].valor)
+        outros.size == 1 -> t("%s: %s, em %s.", t(outros[0].nome), outros[0].valor, outros[0].detalhe)
+        else -> t("Os outros recordes aparecem quando houver mais dias e treinos.")
+    }
     else t("Ainda não tenho recordes seus.") + "|" + t("Com o tempo, eles aparecem aqui.")
     CartaoFalante(if (temDado || longo > 0) "coach" else "neutro", fala) {
         Texto(t("Seus recordes de atividade e treino"), Letra.apoio, Color.White)
-        Column(Modifier.animateContentSize(LocalFisica.current.padrao())) {
+        Column {
             Row(
                 Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(999.dp)).background(Color(0x24FFFFFF))
                     .clickable { aberto = !aberto }.semantics { stateDescription = if (aberto) "aberto" else "fechado" }
                     .padding(start = 18.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Texto(t("Ver recordes"), Letra.botao, Color.White, Modifier.weight(1f))
+                Texto(t(if (aberto) "Ver menos" else "Ver recordes"), Letra.botao, Color.White, Modifier.weight(1f))
                 Box(Modifier.size(28.dp).background(Color.White, CircleShape), contentAlignment = Alignment.Center) {
                     Texto(lista.size.toString(), Letra(12f, 16f, 700), Color(0xFF1D1B20))
                 }
                 Simbolo(Simbolos.KEYBOARD_ARROW_DOWN, Color.White, 24.dp)
             }
-            if (aberto) linhas(Color(0x1CFFFFFF), Color.White)
+            AnimatedVisibility(aberto, enter = expandVertically(tween(220)), exit = shrinkVertically(tween(180))) {
+                linhas(Color(0x1CFFFFFF), Color.White)
+            }
         }
     }
 }
