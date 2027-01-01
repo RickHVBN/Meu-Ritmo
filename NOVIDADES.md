@@ -1,8 +1,10 @@
-# Meu Ritmo 0.1.105.44
+# Meu Ritmo 0.1.105.45
 
 O APK desta versão ainda não foi gerado.  
 Pacote: `com.meuritmo.app`  
-Código de versão: `1105038`
+Código de versão: `1105039`
+
+O app declara o recurso da Now Bar da Samsung, o mesmo tipo de declaração que o Glassify usa. A notificação ao vivo da água continua sendo o que a Now Bar mostra.
 
 A versão nativa ganhou a edição dos widgets do resumo, a importação do Samsung Health, do Zepp Life e do OpenVitals, e a tela da Conexão Saúde no desenho do HTML. O andamento da leitura aparece no cartão dessa tela.
 
@@ -45,6 +47,7 @@ O Broto é o mascote. O desenho dele não muda sem pedido. Ele consulta o que j�
 
 ## Novidades até esta versão
 
+- **0.1.105.45.** O app declara o recurso da Now Bar da Samsung.
 - **0.1.105.44.** Edição dos widgets do resumo, importação de arquivos e tela da Conexão Saúde na versão nativa.
 - **0.1.105.43.** Consciência Plena nativa, widgets do resumo, tela de bloqueio, idiomas do Android e Now Bar.
 - **0.1.105.42.** O Claude completou as telas nativas que faltavam.

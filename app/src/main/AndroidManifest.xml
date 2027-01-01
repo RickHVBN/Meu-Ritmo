@@ -53,6 +53,7 @@
     <uses-permission android:name="android.permission.health.READ_OVULATION_TEST"/>
     <uses-permission android:name="android.permission.health.READ_HEALTH_DATA_HISTORY"/>
     <uses-permission android:name="android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND"/>
+    <uses-feature android:name="com.samsung.feature.nowbar" android:required="false"/>
     <queries>
         <package android:name="com.google.android.apps.healthdata"/>
     </queries>
