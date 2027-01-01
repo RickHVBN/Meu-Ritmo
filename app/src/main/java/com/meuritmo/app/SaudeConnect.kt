@@ -153,7 +153,9 @@ class SaudeConnect(private val context: Context) {
         val horaPassos = mutableMapOf<String, DoubleArray>()
         val minutoPassos = mutableMapOf<String, IntArray>()
         val horaKcal = mutableMapOf<String, DoubleArray>()
+        val horaTotal = mutableMapOf<String, DoubleArray>()
         val passosTrecho = mutableListOf<Triple<Instant, Instant, Long>>()
+        val passosReg = mutableListOf<StepsRecord>()
         val kmTrecho = mutableListOf<Triple<Instant, Instant, Double>>()
         val kcalTrecho = mutableListOf<Triple<Instant, Instant, Double>>()
         val fcAmostra = mutableListOf<Pair<Instant, Long>>()
@@ -235,11 +237,7 @@ class SaudeConnect(private val context: Context) {
         }
 
         cada(StepsRecord::class, "passos", { it.startTime }, { it.endTime }) { r ->
-            passosTrecho.add(Triple(r.startTime, r.endTime, r.count))
-            val d = dia(r.startTime)
-            dia(r.endTime)
-            passos[d] = (passos[d] ?: 0) + r.count
-            espalhar(r.startTime, r.endTime, r.count.toDouble(), horaPassos, minutoPassos) { _, _ -> }
+            passosReg.add(r)
         }
         cada(DistanceRecord::class, "distância", { it.startTime }, { it.endTime }) { r ->
             val d = dia(r.startTime)
@@ -250,12 +248,13 @@ class SaudeConnect(private val context: Context) {
             val d = dia(r.startTime)
             val v = r.energy.inKilocalories
             kcal[d] = (kcal[d] ?: 0.0) + v
-            horaKcal.getOrPut(d) { DoubleArray(24) }[horaDe(r.startTime)] += v
+            espalharHora(r.startTime, r.endTime, v, horaKcal)
             kcalTrecho.add(Triple(r.startTime, r.endTime, v))
         }
-        cada(TotalCaloriesBurnedRecord::class, "calorias totais", { it.startTime }) { r ->
+        cada(TotalCaloriesBurnedRecord::class, "calorias totais", { it.startTime }, { it.endTime }) { r ->
             val d = dia(r.startTime)
             total[d] = (total[d] ?: 0.0) + r.energy.inKilocalories
+            espalharHora(r.startTime, r.endTime, r.energy.inKilocalories, horaTotal)
         }
         cada(ExerciseSessionRecord::class, "exercícios", { it.startTime }, { it.endTime }) { r ->
             exercicios.add(r)
@@ -320,19 +319,36 @@ class SaudeConnect(private val context: Context) {
             }
             if (o.length() > 0) diasJson.put(nome, o)
         }
+        val diasFinos = passosReg.filter { ChronoUnit.MINUTES.between(it.startTime, it.endTime) <= 30 }
+            .map { dia(it.startTime) }.toSet()
+        for (r in passosReg) {
+            val d = dia(r.startTime)
+            dia(r.endTime)
+            val minutos = ChronoUnit.MINUTES.between(r.startTime, r.endTime)
+            if (minutos > 120 && d in diasFinos) continue
+            passosTrecho.add(Triple(r.startTime, r.endTime, r.count))
+            passos[d] = (passos[d] ?: 0) + r.count
+            if (minutos > 20) espalharHora(r.startTime, r.endTime, r.count.toDouble(), horaPassos)
+            else espalhar(r.startTime, r.endTime, r.count.toDouble(), horaPassos, minutoPassos) { _, _ -> }
+        }
         porDia("steps", passos, 0)
         porDia("km", km, 1)
-        porDia("kcal", kcal, 0)
-        porDia("sleep", sono, 1)
-        porDia("weight", peso, 1)
-        // Os minutos do dia saem das sessões, preenchidas mais abaixo.
-        porDia("spo2", ox.mapValues { it.value.average() }, 0)
-        porDia("fc", fcN.mapValues { (fcSoma[it.key] ?: 0.0) / it.value }, 0)
         val basal = mutableMapOf<String, Double>()
         total.forEach { (d, t) ->
             val ativo = kcal[d] ?: 0.0
             if (t - ativo > 500) basal[d] = t - ativo
         }
+        if (kcal.isEmpty()) {
+            total.forEach { (d, t) ->
+                val base = basal[d]
+                if (base != null && t > base) kcal[d] = t - base
+            }
+        }
+        porDia("kcal", kcal, 0)
+        porDia("sleep", sono, 1)
+        porDia("weight", peso, 1)
+        porDia("spo2", ox.mapValues { it.value.average() }, 0)
+        porDia("fc", fcN.mapValues { (fcSoma[it.key] ?: 0.0) / it.value }, 0)
         porDia("basal", basal, 0)
         if (noite.isNotEmpty()) {
             val o = JSONObject()
@@ -414,30 +430,37 @@ class SaudeConnect(private val context: Context) {
             val d = a.getString(0)
             minutosDia[d] = (minutosDia[d] ?: 0) + a.getInt(2)
         }
-        porDia("min", minutosDia, 0)
-
         val horas = JSONObject()
-        (horaPassos.keys + horaKcal.keys + minutoPassos.keys).forEach { d ->
+        (horaPassos.keys + horaKcal.keys + horaTotal.keys + minutoPassos.keys).forEach { d ->
             val s = horaPassos[d] ?: DoubleArray(24)
-            val c = horaKcal[d] ?: DoubleArray(24)
+            var c = horaKcal[d] ?: DoubleArray(24)
+            if (c.all { it <= 0.0 }) {
+                val tot = horaTotal[d]
+                val base = basal[d]
+                if (tot != null && base != null) c = DoubleArray(24) { h -> (tot[h] - base / 24.0).coerceAtLeast(0.0) }
+            }
             val mins = minutoPassos[d] ?: IntArray(24 * 60)
             if (s.any { it > 0.0 } || c.any { it > 0.0 } || mins.any { it > 0 }) {
                 val o = JSONObject()
                 o.put("s", JSONArray(s.map { Math.round(it) }))
                 val ativos = JSONArray()
+                var somaMin = 0
                 for (h in 0 until 24) {
                     var n = 0
                     for (m in 0 until 60) if (mins[h * 60 + m] > 0) n++
+                    if (n == 0 && s[h] >= 100) n = (s[h] / 100.0).toInt().coerceIn(1, 60)
                     ativos.put(n)
+                    somaMin += n
                 }
                 o.put("m", ativos)
                 o.put("c", JSONArray(c.map { Math.round(it) }))
                 o.put("p", JSONArray(mins.toList()))
                 horas.put(d, o)
+                minutosDia[d] = maxOf(minutosDia[d] ?: 0, somaMin)
             }
         }
+        porDia("min", minutosDia, 0)
         if (horas.length() > 0) diasJson.put("hora", horas)
-
         val extra = SaudeOutros(zona).ler(client, granted, inicio, limite) { avisar(it) }
         regs += extra.second
         val gps = JSONObject()
@@ -487,6 +510,11 @@ class SaudeConnect(private val context: Context) {
             if (g.endTime.isAfter(pos)) pos = g.endTime
         }
         return sb.toString()
+    }
+
+    private fun espalharHora(inicio: Instant, fim: Instant, total: Double, horas: MutableMap<String, DoubleArray>) {
+        val minutos = mutableMapOf<String, IntArray>()
+        espalhar(inicio, fim, total, horas, minutos) { _, _ -> }
     }
 
     private fun espalhar(inicio: Instant, fim: Instant, total: Double, horas: MutableMap<String, DoubleArray>, minutos: MutableMap<String, IntArray>, somar: (String, Long) -> Unit) {
