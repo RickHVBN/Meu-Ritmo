@@ -2,6 +2,7 @@ package com.meuritmo.app.nativo
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,8 +15,10 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -120,7 +123,6 @@ internal fun Mente(
     val ultima = sessoes.lastOrNull()
     val hoje = LocalDate.now().toString()
     val convite = dia == hoje || dia == registros.ultimoDia
-    val est = registros.valor("stress", dia)
     val semana = seteDias(LocalDate.now().toString())
     val daSemana = semana.mapNotNull { d -> humoresDoDia(mente, d).lastOrNull() }
     val ruins = daSemana.count { it.optInt("nota") <= 2 }
@@ -130,19 +132,6 @@ internal fun Mente(
         ruins > bons -> t("Os últimos dias pesaram um pouco, né? Vamos respirar juntos.")
         else -> t("Que bom te ver. Vamos tirar um minutinho para respirar?")
     }
-    val humorCartao = when {
-        ultima != null -> "feliz"
-        humor != null && humor.optInt("nota") <= 2 -> "sono"
-        est != null && est >= 60 -> "alerta"
-        else -> "calmo"
-    }
-    val fala = when {
-        ultima != null -> t("Você já fez %s por %d min. Se quiser, a gente repete.", ultima.optString("nome").lowercase(Idioma.locale()), ultima.optInt("min"))
-        humor != null && humor.optInt("nota") <= 2 -> t("Você está %s. Uma respiração curta pode ajudar a baixar o ritmo. Toque se quiser começar.", t(notasDeHumor[humor.optInt("nota")]))
-        est != null && est >= 60 -> t("Seu estresse está alto. Está quase na hora da respiração. Toque se quiser começar agora.")
-        !convite -> t("Nesse dia não teve sessão de respiração. Se quiser, você ainda pode registrar uma.")
-        else -> t("Está quase na hora dos seus exercícios de respiração. Toque se quiser começar agora.")
-    }
     val emo = humor?.let { nomesDe(it.optJSONArray("emos"), emocoes).firstOrNull() }.orEmpty()
     val subHumor = if (humor != null) cap(t(notasDeHumor[humor.optInt("nota")])) + if (emo.isNotEmpty()) " · $emo" else ""
     else t("Como você está se sentindo?")
@@ -151,30 +140,22 @@ internal fun Mente(
         convite -> t("Respire fundo.")
         else -> t("Nenhuma sessão gravada.")
     }
+    val humoresDoDia = humoresDoDia(mente, dia).size
 
     Colunas {
         Inteira {
             Titulo(t("Consciência Plena"))
             SeletorDia(dia, registros.diasNavegaveis, mudarDia)
         }
-        CartaoFalante(humorCartao, fala) {
-            Texto(t(if (ultima != null) "Respiração feita" else "Atividade futura"), Letra.cartao, Color.White)
-            Texto(t(if (ultima != null) "Toque se quiser fazer de novo." else "Toque para escolher o ritmo."), Letra.apoio, Color.White.copy(alpha = 0.85f))
-            Texto(falaBroto, Letra.apoio, Color.White.copy(alpha = 0.9f), Modifier.padding(top = 8.dp))
-            Spacer(Modifier.height(8.dp))
-            BotaoTonal(t("Exercício respiração"), Modifier.fillMaxWidth(), preenchido = true) { ir("mente/resp") }
-        }
+        CartaoDaMeditacao(falaBroto, ultima != null) { ir("mente/resp") }
         Bloco {
-            Secao(t("Atividades"))
-            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                ItemLista(
-                    Simbolos.SENTIMENT_SATISFIED, corDoBroto(humorDoBroto[humor?.optInt("nota")] ?: "calmo"),
-                    t(if (humor != null) "Humor" else "Verificação de humor"), subHumor, cantoDeGrupo(0, 2, 20.dp, 4.dp)
-                ) { ir("mente/humor") }
-                ItemLista(
-                    Simbolos.MENTE, LocalCores.current.recipiente,
-                    t("Exercício respiração"), subAr, cantoDeGrupo(1, 2, 20.dp, 4.dp)
-                ) { ir("mente/resp") }
+            Column(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(LocalCores.current.cartao).padding(start = 6.dp, end = 6.dp, top = 8.dp, bottom = 6.dp)
+            ) {
+                Texto(t("Atividades"), Letra.cartao, modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 2.dp))
+                LinhaDaAtividade(subHumor, t(if (humor != null) "Humor" else "Verificação de humor"), humoresDoDia, iconeHumor = true, humorRegistrado = humor != null) { ir("mente/humor") }
+                Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp).height(1.dp).background(LocalCores.current.linha))
+                LinhaDaAtividade(subAr, t("Exercício respiração"), sessoes.size, iconeHumor = false, humorRegistrado = false) { ir("mente/resp") }
             }
         }
         CartaoDoEstresse(registros, dia) { ir("estresse") }
@@ -183,9 +164,81 @@ internal fun Mente(
 }
 
 @Composable
+private fun CartaoDaMeditacao(fala: String, feita: Boolean, abrir: () -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(Color(0xFF4A3D86)).clickable(onClick = abrir).padding(16.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Broto("medita", 84.dp, descricao = fala)
+            Texto(fala, Letra(14f, 20f, 500), Color.White, Modifier.weight(1f))
+        }
+        Column(Modifier.padding(top = 8.dp)) {
+            Texto(t(if (feita) "Respiração feita" else "Atividade futura"), Letra(14f, 20f, 700), Color.White)
+            Texto(t(if (feita) "Toque se quiser fazer de novo." else "Toque para escolher o ritmo."), Letra(14f, 20f, 400), Color.White.copy(alpha = 0.9f))
+        }
+    }
+}
+
+@Composable
+private fun LinhaDaAtividade(apoio: String, titulo: String, quantos: Int, iconeHumor: Boolean, humorRegistrado: Boolean, abrir: () -> Unit) {
+    val cores = LocalCores.current
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = abrir).heightIn(min = 76.dp).padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        if (iconeHumor) IconeDoHumor(humorRegistrado) else IconeDaRespiracao()
+        Column(Modifier.weight(1f)) {
+            Texto(titulo, Letra(16f, 22f, 650))
+            Texto(apoio, Letra(14f, 20f, 400), cores.suave)
+        }
+        if (quantos > 0) Box(
+            Modifier.heightIn(min = 28.dp).clip(RoundedCornerShape(999.dp)).background(cores.primario).padding(horizontal = 8.dp),
+            contentAlignment = Alignment.Center
+        ) { Texto(quantos.toString(), Letra(14f, 18f, 750), cores.sobrePrimario) }
+    }
+}
+
+@Composable
+private fun IconeDoHumor(registrado: Boolean) {
+    Canvas(Modifier.size(48.dp)) {
+        if (registrado) {
+            drawCircle(Color(0xFFF6C445), size.minDimension * 16f / 48f)
+            drawCircle(Color(0xFF3A2A00), 2.2.dp.toPx(), Offset(size.width * 18f / 48f, size.height * 21f / 48f))
+            drawCircle(Color(0xFF3A2A00), 2.2.dp.toPx(), Offset(size.width * 30f / 48f, size.height * 21f / 48f))
+            val boca = androidx.compose.ui.graphics.Path().apply {
+                moveTo(size.width * 16f / 48f, size.height * 26f / 48f)
+                quadraticTo(size.width * 24f / 48f, size.height * 34f / 48f, size.width * 32f / 48f, size.height * 26f / 48f)
+            }
+            drawPath(boca, Color(0xFF3A2A00), style = Stroke(2.4.dp.toPx(), cap = StrokeCap.Round))
+        } else {
+            drawCircle(Color(0xFFE8A87C), size.minDimension * 20f / 48f)
+            val arco = androidx.compose.ui.graphics.Path().apply {
+                moveTo(size.width * 10f / 48f, size.height * 30f / 48f)
+                cubicTo(size.width * 16f / 48f, size.height * 22f / 48f, size.width * 32f / 48f, size.height * 22f / 48f, size.width * 38f / 48f, size.height * 30f / 48f)
+            }
+            drawPath(arco, Color(0xFFC0562A), style = Stroke(4.dp.toPx(), cap = StrokeCap.Round))
+            val cima = androidx.compose.ui.graphics.Path().apply {
+                moveTo(size.width * 14f / 48f, size.height * 22f / 48f)
+                cubicTo(size.width * 18f / 48f, size.height * 16f / 48f, size.width * 30f / 48f, size.height * 16f / 48f, size.width * 34f / 48f, size.height * 22f / 48f)
+            }
+            drawPath(cima, Color(0xFFC0562A), style = Stroke(4.dp.toPx(), cap = StrokeCap.Round))
+        }
+    }
+}
+
+@Composable
+private fun IconeDaRespiracao() {
+    Canvas(Modifier.size(48.dp)) {
+        drawCircle(Color(0xFF7E57C2), size.minDimension * 12f / 48f, Offset(size.width * 20f / 48f, size.height * 24f / 48f))
+        drawCircle(Color(0xFFB39DDB), size.minDimension * 12f / 48f, Offset(size.width * 30f / 48f, size.height * 24f / 48f))
+    }
+}
+
+@Composable
 private fun HumorEEstilo(registros: Registros, mente: JSONObject, dia: String, ir: (String) -> Unit) {
     val cores = LocalCores.current
-    val ds = seteDias(dia)
+    val ds = seteDias(LocalDate.now().toString())
     val hum = ds.mapNotNull { d -> humoresDoDia(mente, d).lastOrNull() }
     val pct = (1..5).map { n -> if (hum.isEmpty()) 0 else (hum.count { it.optInt("nota") == n } * 100f / hum.size).roundToInt() }
     fun serie(chave: String) = ds.map { registros.valor(chave, it) }
@@ -200,71 +253,65 @@ private fun HumorEEstilo(registros: Registros, mente: JSONObject, dia: String, i
     val nomes = listOf("Péssimo", "Ruim", "Neutro", "Bom", "Ótimo")
     Cartao {
         Texto(t("Humor e estilo de vida"), Letra.cartao)
-        Texto(t("Seu sono, tempo ativo e estresse nos últimos 7 dias, ao lado do humor."), Letra.apoio, cores.suave, Modifier.padding(top = 4.dp, bottom = 12.dp))
-        Texto(t("Humor"), Letra.botao)
-        Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-            (5 downTo 1).forEachIndexed { i, n ->
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    CaraDeHumor(n, Modifier.size(28.dp))
-                    Texto("${pct[n - 1]}%", Letra.nota, cores.suave)
+        Texto(t("Seu sono, tempo ativo e estresse nos últimos 7 dias, ao lado do humor."), Letra.apoio, cores.suave, Modifier.padding(top = 2.dp, bottom = 12.dp))
+        Texto(t("Humor"), Letra(16f, 22f, 700), modifier = Modifier.padding(top = 8.dp, bottom = 6.dp))
+        Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+            (5 downTo 1).forEach { n ->
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                    CaraDeHumor(n, Modifier.size(22.dp), corDoHumor(n))
+                    Texto("${pct[n - 1]}%", Letra(14f, 18f, 700))
                 }
             }
         }
-        BarrasDeHumor(ds.map { d -> humoresDoDia(mente, d).lastOrNull()?.optInt("nota") }, Modifier.fillMaxWidth().height(72.dp).padding(top = 8.dp))
+        BarrasDeHumor(ds.map { d -> humoresDoDia(mente, d).lastOrNull()?.optInt("nota") }, Modifier.fillMaxWidth().height(80.dp))
         EixoDosDias(ds, dia)
         if (hum.isEmpty()) {
             Espaco()
-            BotaoTonal(t("Registrar humor"), Modifier.fillMaxWidth(), preenchido = true) { ir("mente/humor") }
+            Column(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).border(2.dp, cores.linha, RoundedCornerShape(20.dp)).clickable { ir("mente/humor") }
+                    .padding(18.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) { Texto(t("Registrar humor"), Letra.botao) }
         }
-        Espaco(16.dp)
-        Texto(t("Tempo de sono"), Letra.botao)
-        Texto(if (ms == null) t("Sem registros") else t("%s / dia", duracao((ms * 60).roundToInt())), Letra.apoio, cores.suave)
-        Barras(sono, cores.primario, Modifier.fillMaxWidth().height(72.dp).padding(top = 6.dp), ds.map { it.takeLast(2) }, maximo = 10.0)
+        Texto(t("Tempo de sono"), Letra(16f, 22f, 700), modifier = Modifier.padding(top = 22.dp, bottom = 4.dp))
+        Texto(if (ms == null) t("Sem registros") else t("%s / dia", duracaoDaVida(ms)), Letra.apoio, cores.suave, Modifier.padding(bottom = 10.dp))
+        BarrasDaVida(sono, Color(0xFF8F7BFF), 10.0, 7.0, 9.0, Modifier.fillMaxWidth().height(110.dp))
         EixoDosDias(ds, dia)
-        Espaco(16.dp)
-        Texto(t("Tempo ativo"), Letra.botao)
-        Texto(if (ma == null) t("Sem registros") else t("%s / dia", duracao(ma.roundToInt())), Letra.apoio, cores.suave)
-        Barras(ativo, cores.terciario, Modifier.fillMaxWidth().height(72.dp).padding(top = 6.dp), ds.map { it.takeLast(2) }, alvo = metaMin)
+        Texto(t("Tempo ativo"), Letra(16f, 22f, 700), modifier = Modifier.padding(top = 22.dp, bottom = 4.dp))
+        Texto(if (ma == null) t("Sem registros") else t("%s / dia", duracaoDaVida(ma / 60.0)), Letra.apoio, cores.suave, Modifier.padding(bottom = 10.dp))
+        BarrasDaVida(ativo, Color(0xFF62D148), metaMin * 1.6, metaMin, metaMin * 1.5, Modifier.fillMaxWidth().height(110.dp))
         EixoDosDias(ds, dia)
-        Espaco(16.dp)
-        Texto(t("Estresse"), Letra.botao)
+        Texto(t("Estresse"), Letra(16f, 22f, 700), modifier = Modifier.padding(top = 22.dp, bottom = 4.dp))
         Texto(
             if (me == null) t("Sem registros")
             else t("%s / dia", t(if (me < 40) "Baixo" else if (me < 60) "Moderado" else "Alto")),
-            Letra.apoio, cores.suave
+            Letra.apoio, cores.suave, Modifier.padding(bottom = 10.dp)
         )
-        LinhaDoEstresse(est, Modifier.fillMaxWidth().height(72.dp).padding(top = 6.dp))
+        LinhaDoEstresse(est, Modifier.fillMaxWidth().height(104.dp))
         EixoDosDias(ds, dia)
-        Texto(
-            t("Valor recomendado: sono de 7 a 9 h e, no tempo ativo, a partir da sua meta de %s min.", num(metaMin)),
-            Letra.nota, cores.suave, Modifier.padding(top = 10.dp)
-        )
-        Texto(leituraDaSemana(registros, mente, ds), Letra.apoio, cores.suave, Modifier.padding(top = 10.dp))
+        Row(Modifier.padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Canvas(Modifier.size(18.dp).clip(RoundedCornerShape(4.dp))) {
+                drawRect(cores.suave.copy(alpha = 0.35f))
+            }
+            Texto(
+                t("Valor recomendado: sono de 7 a 9 h e, no tempo ativo, a partir da sua meta de %s min.", num(metaMin)),
+                Letra.apoio, cores.suave, Modifier.weight(1f)
+            )
+        }
     }
 }
 
-private fun leituraDaSemana(registros: Registros, mente: JSONObject, ds: List<String>): String {
-    val hum = ds.mapNotNull { d -> humoresDoDia(mente, d).lastOrNull() }
-    fun media(chave: String) = ds.mapNotNull { registros.valor(chave, it) }.takeIf { it.isNotEmpty() }?.average()
-    val sono = media("sleep")
-    val ativo = media("min")
-    val est = media("stress")
-    val pedacos = buildList {
-        if (sono != null) add(t("o sono ficou em %s h", num(sono, 1)))
-        if (ativo != null) add(t("você teve %s min ativos por dia", num(ativo)))
-        if (est != null) add(t("o estresse médio foi %s", num(est)))
-    }
-    var texto = t("Nos últimos 7 dias")
-    texto += if (pedacos.isEmpty()) t(". Ainda não tenho sinais suficientes nestes dias.") else ", ${pedacos.joinToString(", ")}."
-    val ruim = hum.filter { it.optInt("nota") <= 2 }
-    val bom = hum.filter { it.optInt("nota") >= 4 }
-    if (ruim.isNotEmpty() && bom.isNotEmpty()) {
-        val sr = ruim.mapNotNull { registros.valor("sleep", it.optString("d")) }
-        val sb = bom.mapNotNull { registros.valor("sleep", it.optString("d")) }
-        if (sr.isNotEmpty() && sb.isNotEmpty() && sb.average() - sr.average() >= 0.4)
-            texto += " " + t("Nos dias em que você se sentiu pior, o sono foi mais curto. Isso é o que os registros mostram juntos, não uma causa.")
-    } else if (hum.isEmpty()) texto += " " + t("O humor ainda não entrou nessa conta: registre como você se sente para eu cruzar com o sono e o estresse.")
-    return texto
+private fun duracaoDaVida(horas: Double): String {
+    val m = (horas * 60).roundToInt()
+    return "${m / 60} h e ${m % 60} min"
+}
+
+private fun corDoHumor(nota: Int) = when (nota) {
+    1 -> Color(0xFFFF8A80)
+    2 -> Color(0xFFFFB26B)
+    3 -> Color(0xFFFFD966)
+    4 -> Color(0xFFA8DC7A)
+    else -> Color(0xFF7FC4FF)
 }
 
 @Composable
@@ -628,8 +675,7 @@ internal fun TelaRespirar(registros: Registros, dia: String, id: String, voltar:
 }
 
 @Composable
-private fun CaraDeHumor(nota: Int, modifier: Modifier) {
-    val cor = LocalCores.current.texto
+private fun CaraDeHumor(nota: Int, modifier: Modifier, cor: Color = LocalCores.current.texto) {
     Canvas(modifier.semantics { contentDescription = cap(t(notasDeHumor.getOrElse(nota) { "" })) }) {
         val r = size.minDimension / 2
         drawCircle(cor.copy(alpha = 0.16f), r)
@@ -658,22 +704,58 @@ private fun CaraDeHumor(nota: Int, modifier: Modifier) {
 
 @Composable
 private fun BarrasDeHumor(notas: List<Int?>, modifier: Modifier) {
-    val cores = listOf(Color(0xFF8A4300), Color(0xFFC9960C), Color(0xFF6750A4), Color(0xFF2EA043), Color(0xFF1F8FFF))
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.Bottom) {
+    val cores = LocalCores.current
+    Row(modifier, verticalAlignment = Alignment.Bottom) {
         notas.forEach { n ->
             Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.BottomCenter) {
-                if (n == null) Box(Modifier.fillMaxWidth().height(4.dp).background(LocalCores.current.linha, RoundedCornerShape(99.dp)))
-                else Box(Modifier.fillMaxWidth().fillMaxHeight(n / 5f).background(cores[n - 1], RoundedCornerShape(99.dp)))
+                if (n == null) Box(Modifier.size(8.dp).background(cores.linha, RoundedCornerShape(8.dp)))
+                else Box(Modifier.width(16.dp).fillMaxHeight(n / 5f).background(corDoHumor(n), RoundedCornerShape(999.dp)))
             }
         }
     }
 }
 
 @Composable
+private fun BarrasDaVida(valores: List<Double?>, cor: Color, teto: Double, de: Double, ate: Double, modifier: Modifier) {
+    val cores = LocalCores.current
+    val maximo = max(teto, valores.filterNotNull().maxOrNull() ?: 0.0)
+    Box(modifier) {
+        Canvas(Modifier.fillMaxSize()) {
+            val topo = size.height * (1f - (ate / maximo).toFloat().coerceIn(0f, 1f))
+            val base = size.height * (1f - (de / maximo).toFloat().coerceIn(0f, 1f))
+            drawRoundRect(
+                cores.texto.copy(alpha = 0.12f),
+                topLeft = Offset(0f, topo),
+                size = androidx.compose.ui.geometry.Size(size.width, (base - topo).coerceAtLeast(0f)),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(8.dp.toPx())
+            )
+        }
+        Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.Bottom) {
+            valores.forEach { v ->
+                Box(Modifier.weight(1f).fillMaxHeight().padding(bottom = 3.dp), contentAlignment = Alignment.BottomCenter) {
+                    if (v == null) Box(Modifier.size(8.dp).background(cores.linha, RoundedCornerShape(8.dp)))
+                    else {
+                        val parte = max(0.06, v / maximo).toFloat().coerceAtMost(1f)
+                        Box(Modifier.width(16.dp).fillMaxHeight(parte).background(cor, RoundedCornerShape(999.dp)))
+                    }
+                }
+            }
+        }
+        Box(Modifier.fillMaxWidth().height(2.dp).align(Alignment.BottomCenter).background(cores.linha))
+    }
+}
+
+@Composable
 private fun EixoDosDias(dias: List<String>, atual: String) {
-    Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+    Row(Modifier.fillMaxWidth().padding(top = 6.dp)) {
         dias.forEach { d ->
-            Texto(d.takeLast(2).trimStart('0').ifEmpty { "0" }, Letra.nota, if (d == atual) LocalCores.current.primario else LocalCores.current.suave)
+            Texto(
+                d.takeLast(2).trimStart('0').ifEmpty { "0" },
+                Letra(12f, 16f, 700),
+                if (d == atual) LocalCores.current.primario else LocalCores.current.suave,
+                Modifier.weight(1f),
+                alinhar = androidx.compose.ui.text.style.TextAlign.Center
+            )
         }
     }
 }
@@ -700,7 +782,7 @@ private fun LinhaDoEstresse(valores: List<Double?>, modifier: Modifier) {
                 drawCircle(tom, 5.dp.toPx(), p)
             }
         }
-        Texto(t("Alto"), Letra.nota, cores.suave, Modifier.align(Alignment.TopStart))
-        Texto(t("Relaxado"), Letra.nota, cores.suave, Modifier.align(Alignment.BottomStart))
+        Texto(t("Alto"), Letra(11f, 14f, 500), cores.suave, Modifier.align(Alignment.TopEnd))
+        Texto(t("Relaxado"), Letra(11f, 14f, 500), cores.suave, Modifier.align(Alignment.BottomEnd))
     }
 }
