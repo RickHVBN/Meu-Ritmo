@@ -771,7 +771,7 @@ private fun Notificacoes(registros: Registros, sistema: Sistema, mudarEstado: ((
     Espaco(3.dp)
     ItemLista(Simbolos.TIMER, cores.recipiente, t("Ao vivo"), t("Água na Now Bar da Samsung"), cantoDeGrupo(1, 2)) { sistema.notificacoesAoVivo() }
     Paragrafo(t("Os avisos podem atrasar alguns minutos."))
-    Paragrafo(t("A Now Bar lista o Meu Ritmo depois que a notificação ao vivo da água aparece. Ligue os lembretes de bebidas, fique no horário e ainda abaixo da meta. Sem essa notificação, o nome pode não entrar na lista. O Glassify aparece porque já usa notificação ao vivo. Não é preciso inventar uma API da Samsung."))
+    Paragrafo(t("A Now Bar lista o Meu Ritmo quando a notificação ao vivo da água está ativa. Ligue os lembretes de bebidas, fique no horário e ainda abaixo da meta. O nome na lista é Meu Ritmo."))
 }
 
 @Composable
