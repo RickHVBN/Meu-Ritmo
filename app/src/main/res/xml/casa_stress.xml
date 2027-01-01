@@ -1,12 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:initialLayout="@layout/widget_casa"
     android:minWidth="110dp"
     android:minHeight="110dp"
-    android:previewLayout="@layout/widget_casa"
+    android:minResizeWidth="110dp"
+    android:minResizeHeight="110dp"
+    android:previewLayout="@layout/widget_previa_stress"
     android:resizeMode="horizontal|vertical"
     android:targetCellWidth="2"
     android:targetCellHeight="2"
     android:updatePeriodMillis="1800000"
     android:widgetCategory="home_screen"
-    android:description="@string/widget_nome_estresse" />
+    android:description="@string/widget_nome_estresse"
+    app:allowMultipleSizes="true"
+    app:widgetStyle="colorful"
+    app:widgetSize="small|medium"
+    app:previewLayoutSmall="@layout/widget_previa_stress"
+    app:previewLayoutMedium="@layout/widget_previa_stress_larga"
+    app:targetHost="home"/>
