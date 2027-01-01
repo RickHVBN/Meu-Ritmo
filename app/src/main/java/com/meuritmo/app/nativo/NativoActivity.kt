@@ -178,7 +178,7 @@ private fun TelaNativa(dados: DadosNativos, escuro: Boolean, ligar: (() -> Unit,
             }
         }
     }
-    val descida by animateDpAsState(if (barraVisivel) 0.dp else 140.dp, label = "esconder")
+    val descida by animateDpAsState(if (barraVisivel) 0.dp else 140.dp, Molas.espacialPadrao(), label = "esconder")
 
     CompositionLocalProvider(LocalCores provides cores) {
         Box(Modifier.fillMaxSize().background(cores.fundo).statusBarsPadding().nestedScroll(rolagemDaBarra)) {

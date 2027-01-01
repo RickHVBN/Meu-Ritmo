@@ -27,6 +27,8 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 private val pilula = RoundedCornerShape(999.dp)
 
@@ -34,7 +36,7 @@ internal val coresDasFases = mapOf(
     'a' to Color(0xFFF0A63A),
     'r' to Color(0xFF35C3D8),
     'l' to Color(0xFF5C9DFF),
-    'd' to Color(0xFF8B7CF6)
+    'd' to Color(0xFF6757D9)
 )
 
 /** Barras em pílula dos widgets. Sem valor fica um toco na cor da linha. */
@@ -106,6 +108,47 @@ internal fun Hipnograma(noite: Noite, modifier: Modifier) {
                 size = Size(maxOf(minutos / total, 0.008f) * size.width, 0.22f * size.height),
                 cornerRadius = CornerRadius(4.dp.toPx())
             )
+        }
+    }
+}
+
+/** Gráfico de fases da tela de sono: pílulas por fase, ligadas na troca, com os horários. */
+@Composable
+internal fun FasesDaNoite(noite: Noite, modifier: Modifier = Modifier) {
+    val cores = LocalCores.current
+    Column(
+        modifier.fillMaxWidth().background(cores.primario.copy(alpha = 0.07f), RoundedCornerShape(28.dp))
+            .padding(start = 12.dp, end = 12.dp, top = 14.dp, bottom = 8.dp)
+    ) {
+        Canvas(Modifier.fillMaxWidth().height(150.dp)) {
+            val total = noite.duracao.coerceAtLeast(1).toFloat()
+            var passado = 0
+            var anterior = -1
+            noite.fases.forEach { (fase, minutos) ->
+                val x = passado / total * size.width
+                passado += minutos
+                val nivel = "arld".indexOf(fase)
+                if (nivel < 0) return@forEach
+                if (anterior >= 0 && anterior != nivel) {
+                    drawRect(
+                        cores.texto.copy(alpha = 0.5f),
+                        topLeft = Offset(x - 1.dp.toPx(), (minOf(anterior, nivel) * 40 + 15).dp.toPx()),
+                        size = Size(2.dp.toPx(), (abs(anterior - nivel) * 40).dp.toPx())
+                    )
+                }
+                anterior = nivel
+                drawRoundRect(
+                    coresDasFases.getValue(fase),
+                    topLeft = Offset(x, (nivel * 40).dp.toPx()),
+                    size = Size(maxOf(minutos / total * size.width, 4.dp.toPx()), 30.dp.toPx()),
+                    cornerRadius = CornerRadius(15.dp.toPx())
+                )
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(vertical = 11.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+            for (terco in 0..3) {
+                Texto(relogio(noite.inicio + (noite.duracao * terco / 3f).roundToInt()), Letra.nota, cores.suave)
+            }
         }
     }
 }
@@ -196,7 +239,7 @@ internal fun LinhaDaMeta(cor: Color, modifier: Modifier) {
     Canvas(modifier) {
         drawLine(
             cor, Offset(0f, size.height / 2), Offset(size.width, size.height / 2),
-            strokeWidth = 1.5.dp.toPx(),
+            strokeWidth = 2.dp.toPx(),
             pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx()))
         )
     }

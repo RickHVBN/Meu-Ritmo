@@ -4,7 +4,7 @@ O APK desta versão ainda não foi gerado.
 Pacote: `com.meuritmo.app`  
 Código de versão: `1105034`
 
-O Claude ajustou as telas nativas ao desenho do HTML: a mesma fonte, as mesmas cores, os cartões do resumo e as telas de sono, treinos e ajustes. O cartão do Broto ainda não entra no resumo nativo, para o desenho dele continuar igual. O ícone Meu Ritmo continua abrindo a versão atual.
+O Claude ajustou as telas nativas ao desenho do HTML e às regras de Material Design 3 Expressive que estão nos logs. Entraram a fonte, as cores, os cartões, as formas do banco, a flor da meta de sono e as molas do toque. O cartão do Broto ainda não entra no resumo nativo, para o desenho dele continuar igual. O ícone Meu Ritmo continua abrindo a versão atual.
 
 A leitura da Conexão Saúde mostra quantos registros já entraram e salva aos poucos. Os treinos deixam de sumir numa leitura nova. A tela de sono mostra o oxigênio quando há medição na noite. Atividade diária e Treinos ganharam o seletor de dia. Os widgets novos se chamam Sinais, Medidas, Movimento, Nutrição, Atenção plena e Ciclo. Se o app fechar por um erro, a próxima abertura mostra o registro desse erro.
 
@@ -41,7 +41,7 @@ O Broto é o mascote. O desenho dele não muda sem pedido. Ele consulta o que j�
 
 ## Novidades até esta versão
 
-- **0.1.105.40.** O Claude aproximou as telas nativas do desenho do HTML.
+- **0.1.105.40.** O Claude aproximou as telas nativas do desenho do HTML e das regras de Material Design 3 Expressive.
 - **0.1.105.39.** As telas nativas voltam ao desenho do Meu Ritmo.
 - **0.1.105.38.** Primeiras telas nativas, com a versão atual ainda no ícone principal.
 - **0.1.105.37.** Telas e widgets da Conexão Saúde mais claros, treinos de todo o período, barra de navegação parada ao puxar a tela e aviso do FreeDroidWarn.

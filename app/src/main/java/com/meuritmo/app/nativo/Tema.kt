@@ -94,8 +94,8 @@ internal data class Letra(val tamanho: Float, val linha: Float, val peso: Int, v
         val cartao = Letra(16f, 24f, 720, 118f, 100f)
         val widget = Letra(14f, 18f, 720, 118f, 100f)
         val corpo = Letra(16f, 24f, 400)
-        val apoio = Letra(14f, 20f, 400, 96f, 100f)
-        val nota = Letra(12f, 16f, 400, 96f, 100f)
+        val apoio = Letra(14f, 20f, 400, 96f)
+        val nota = Letra(12f, 16f, 400, 96f)
         val botao = Letra(14f, 20f, 700)
         fun numero(tamanho: Float) = Letra(tamanho, tamanho * 1.2f, 800, 110f, 100f)
     }

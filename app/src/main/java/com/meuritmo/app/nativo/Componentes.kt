@@ -1,10 +1,12 @@
 package com.meuritmo.app.nativo
 
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,6 +15,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -21,6 +24,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -46,10 +50,10 @@ internal fun cantoDeGrupo(indice: Int, total: Int, fora: Dp = 16.dp, dentro: Dp 
 )
 
 @Composable
-internal fun Titulo(texto: String, icone: String? = null) {
+internal fun Titulo(texto: String, icone: String? = null, topo: Dp = 16.dp, base: Dp = 20.dp) {
     val letra = if (texto.length > 14) Letra.titulo.copy(tamanho = 28f, linha = 36f) else Letra.titulo
     Row(
-        Modifier.padding(start = 4.dp, end = 4.dp, top = 16.dp, bottom = 20.dp),
+        Modifier.padding(start = 4.dp, end = 4.dp, top = topo, bottom = base),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
@@ -66,8 +70,11 @@ internal fun Cartao(
     abrir: (() -> Unit)? = null,
     conteudo: @Composable ColumnScope.() -> Unit
 ) {
-    val toque = if (abrir != null) Modifier.clickable(onClick = abrir) else Modifier
-    Column(modifier.clip(forma).background(cor).then(toque).padding(16.dp), content = conteudo)
+    val fonte = remember { MutableInteractionSource() }
+    val apertado by fonte.collectIsPressedAsState()
+    val desenho = if (abrir != null) formaDeToque(apertado, Cantos(28.dp), 48.dp) else forma
+    val toque = if (abrir != null) Modifier.clickable(fonte, LocalIndication.current, onClick = abrir) else Modifier
+    Column(modifier.encolhe(apertado, 0.95f).clip(desenho).background(cor).then(toque).padding(16.dp), content = conteudo)
 }
 
 @Composable
@@ -83,10 +90,12 @@ internal fun Areas(atual: String?, escolher: (String) -> Unit) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         itens.forEach { (id, simbolo, nome) ->
             val on = atual == id
+            val fonte = remember { MutableInteractionSource() }
+            val apertado by fonte.collectIsPressedAsState()
             Box(
-                Modifier.weight(1f).height(56.dp).clip(RoundedCornerShape(16.dp))
+                Modifier.weight(1f).height(56.dp).encolhe(apertado, 0.9f).clip(RoundedCornerShape(16.dp))
                     .background(if (on) cores.primario else cores.cartao)
-                    .clickable { escolher(id) }.semantics { contentDescription = nome },
+                    .clickable(fonte, LocalIndication.current) { escolher(id) }.semantics { contentDescription = nome },
                 contentAlignment = Alignment.Center
             ) {
                 Simbolo(simbolo, if (on) cores.sobrePrimario else cores.texto, 22.dp)
@@ -106,17 +115,22 @@ internal fun Barra(atual: String, modifier: Modifier, escolher: (String) -> Unit
         Triple("cfg", Simbolos.AJUSTES, "Ajustes")
     )
     val indice = itens.indexOfFirst { it.first == atual }.coerceAtLeast(0)
-    val destaque by animateDpAsState(60.dp * indice, spring(dampingRatio = 0.7f, stiffness = Spring.StiffnessMediumLow), label = "barra")
+    val destaque by animateDpAsState(60.dp * indice, Molas.espacialPadrao(), label = "barra")
     val pilula = RoundedCornerShape(999.dp)
-    Box(modifier.shadow(4.dp, pilula).background(cores.alto).padding(8.dp)) {
+    Box(modifier.shadow(6.dp, pilula).background(cores.alto).padding(8.dp)) {
         Box(Modifier.offset(x = destaque).size(56.dp, 48.dp).background(cores.primario, pilula))
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             itens.forEach { (id, simbolo, nome) ->
+                val fonte = remember { MutableInteractionSource() }
+                val apertado by fonte.collectIsPressedAsState()
                 Box(
-                    Modifier.size(56.dp, 48.dp).clip(pilula).clickable { escolher(id) }.semantics { contentDescription = nome },
+                    Modifier.size(56.dp, 48.dp).encolhe(apertado, 0.95f).clip(pilula)
+                        .clickable(fonte, LocalIndication.current) { escolher(id) }.semantics { contentDescription = nome },
                     contentAlignment = Alignment.Center
                 ) {
-                    Simbolo(simbolo, if (atual == id) cores.sobrePrimario else cores.suave, 24.dp)
+                    Box(Modifier.encolhe(apertado, 0.75f)) {
+                        Simbolo(simbolo, if (atual == id) cores.sobrePrimario else cores.suave, 24.dp)
+                    }
                 }
             }
         }
@@ -132,7 +146,7 @@ internal fun SeletorDia(dia: String, dias: List<String>, escolher: (String) -> U
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        SetaDia(Simbolos.ANTERIOR, "Dia anterior", indice > 0, RoundedCornerShape(28.dp, 12.dp, 12.dp, 28.dp)) { escolher(dias[indice - 1]) }
+        SetaDia(Simbolos.ANTERIOR, "Dia anterior", indice > 0, Cantos(28.dp, 12.dp, 12.dp, 28.dp)) { escolher(dias[indice - 1]) }
         Row(
             Modifier.weight(1f).height(56.dp).clip(RoundedCornerShape(12.dp)).background(cores.cartao),
             horizontalArrangement = Arrangement.Center,
@@ -142,16 +156,19 @@ internal fun SeletorDia(dia: String, dias: List<String>, escolher: (String) -> U
             Spacer(Modifier.width(10.dp))
             Texto(rotuloDia(dia), Letra.botao.copy(tamanho = 16f), linhas = 1)
         }
-        SetaDia(Simbolos.PROXIMO, "Próximo dia", indice >= 0 && indice < dias.lastIndex, RoundedCornerShape(12.dp, 28.dp, 28.dp, 12.dp)) { escolher(dias[indice + 1]) }
+        SetaDia(Simbolos.PROXIMO, "Próximo dia", indice >= 0 && indice < dias.lastIndex, Cantos(12.dp, 28.dp, 28.dp, 12.dp)) { escolher(dias[indice + 1]) }
     }
 }
 
 @Composable
-private fun SetaDia(simbolo: String, nome: String, ativa: Boolean, forma: Shape, ir: () -> Unit) {
+private fun SetaDia(simbolo: String, nome: String, ativa: Boolean, cantos: Cantos, ir: () -> Unit) {
     val cores = LocalCores.current
+    val fonte = remember { MutableInteractionSource() }
+    val apertado by fonte.collectIsPressedAsState()
+    val forma = formaDeToque(ativa && apertado, cantos, 16.dp)
     Box(
         Modifier.width(52.dp).height(56.dp).alpha(if (ativa) 1f else 0.38f).clip(forma).background(cores.recipiente)
-            .clickable(enabled = ativa, onClick = ir).semantics { contentDescription = nome },
+            .clickable(fonte, LocalIndication.current, enabled = ativa, onClick = ir).semantics { contentDescription = nome },
         contentAlignment = Alignment.Center
     ) {
         Simbolo(simbolo, cores.sobreRecipiente, 36.dp)
@@ -170,9 +187,11 @@ internal fun Segmento(treinos: Boolean, mudar: (Boolean) -> Unit) {
                 i == 0 -> RoundedCornerShape(28.dp, 8.dp, 8.dp, 28.dp)
                 else -> RoundedCornerShape(8.dp, 28.dp, 28.dp, 8.dp)
             }
+            val fonte = remember { MutableInteractionSource() }
+            val apertado by fonte.collectIsPressedAsState()
             Box(
-                Modifier.weight(1f).height(48.dp).clip(forma).background(if (on) cores.primario else cores.recipiente)
-                    .clickable { mudar(valor) },
+                Modifier.weight(1f).height(48.dp).encolhe(apertado, 0.95f).clip(forma).background(if (on) cores.primario else cores.recipiente)
+                    .clickable(fonte, LocalIndication.current) { mudar(valor) },
                 contentAlignment = Alignment.Center
             ) {
                 Texto(nome, Letra.botao, if (on) cores.sobrePrimario else cores.sobreRecipiente)
@@ -187,14 +206,18 @@ internal fun Escolha(opcoes: List<String>, escolhida: Int, escolher: (Int) -> Un
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
         opcoes.forEachIndexed { i, nome ->
             val on = i == escolhida
-            val forma = when {
-                on -> RoundedCornerShape(20.dp)
-                i == 0 -> RoundedCornerShape(20.dp, 8.dp, 8.dp, 20.dp)
-                else -> RoundedCornerShape(8.dp, 20.dp, 20.dp, 8.dp)
+            val fonte = remember { MutableInteractionSource() }
+            val apertado by fonte.collectIsPressedAsState()
+            val cantos = when {
+                on -> Cantos(20.dp)
+                i == 0 -> Cantos(20.dp, 8.dp, 8.dp, 20.dp)
+                else -> Cantos(8.dp, 20.dp, 20.dp, 8.dp)
             }
+            val forma = formaDeToque(apertado, cantos, 12.dp)
+            val largura by animateFloatAsState(if (apertado) 1.55f else if (on) 1.25f else 1f, Molas.espacialRapida(), label = "largura")
             Box(
-                Modifier.weight(1f).height(48.dp).clip(forma).background(if (on) cores.texto else cores.cartao)
-                    .clickable { escolher(i) },
+                Modifier.weight(largura).height(48.dp).clip(forma).background(if (on) cores.texto else cores.cartao)
+                    .clickable(fonte, LocalIndication.current) { escolher(i) },
                 contentAlignment = Alignment.Center
             ) {
                 Texto(nome, Letra.botao.copy(peso = 500), if (on) cores.fundo else cores.sobreRecipiente)
@@ -207,16 +230,20 @@ internal fun Escolha(opcoes: List<String>, escolhida: Int, escolher: (Int) -> Un
 @Composable
 internal fun ItemLista(simbolo: String, fundoSelo: Color, titulo: String, descricao: String, forma: Shape, abrir: () -> Unit) {
     val cores = LocalCores.current
+    val fonte = remember { MutableInteractionSource() }
+    val apertado by fonte.collectIsPressedAsState()
+    val desenho = if (apertado) RoundedCornerShape(24.dp) else forma
     Row(
-        Modifier.fillMaxWidth().clip(forma).background(cores.cartao).clickable(onClick = abrir)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+        Modifier.fillMaxWidth().encolhe(apertado, 0.94f).clip(desenho).background(cores.cartao)
+            .clickable(fonte, LocalIndication.current, onClick = abrir)
+            .heightIn(min = 72.dp).padding(horizontal = 16.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(Modifier.size(40.dp).background(fundoSelo, CircleShape), contentAlignment = Alignment.Center) {
-            Simbolo(simbolo, cores.sobreRecipiente, 24.dp)
+            Simbolo(simbolo, cores.sobreRecipiente, 22.dp)
         }
-        Column(Modifier.weight(1f)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Texto(titulo, Letra.corpo.copy(peso = 600))
             Texto(descricao, Letra.nota.copy(tamanho = 13f, linha = 18f), cores.suave)
         }
@@ -232,9 +259,13 @@ internal fun BotaoTonal(
     onClick: () -> Unit
 ) {
     val cores = LocalCores.current
+    val fonte = remember { MutableInteractionSource() }
+    val apertado by fonte.collectIsPressedAsState()
+    val altura = if (apoio == null) 48.dp else 64.dp
+    val forma = formaDeToque(apertado, Cantos(altura / 2), if (apoio == null) 12.dp else 16.dp)
     Row(
-        modifier.height(if (apoio == null) 48.dp else 64.dp).clip(RoundedCornerShape(999.dp)).background(cores.recipiente)
-            .clickable(onClick = onClick).padding(horizontal = 18.dp),
+        modifier.height(altura).encolhe(apertado, if (apoio == null) 0.95f else 0.92f).clip(forma).background(cores.recipiente)
+            .clickable(fonte, LocalIndication.current, onClick = onClick).padding(horizontal = 18.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {

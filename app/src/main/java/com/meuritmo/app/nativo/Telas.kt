@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -23,10 +24,11 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextAlign
@@ -35,11 +37,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.json.JSONArray
 import java.time.LocalDate
-import kotlin.math.PI
 import kotlin.math.abs
-import kotlin.math.cos
 import kotlin.math.roundToInt
-import kotlin.math.sin
 
 @Composable
 internal fun AtividadeDoDia(registros: Registros, dia: String, verTreinos: () -> Unit) {
@@ -145,7 +144,7 @@ internal fun LinhaDeTreino(treino: JSONArray, mes: String?, primeiro: Boolean, u
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
-                Biscoito(8, 0.16f, cores.recipiente, Modifier.fillMaxSize())
+                Forma(FormaM3.Cookie9, cores.recipiente, Modifier.fillMaxSize())
                 Simbolo(simbolo, cores.sobreRecipiente, 20.dp)
             }
             Spacer(Modifier.width(16.dp))
@@ -156,24 +155,6 @@ internal fun LinhaDeTreino(treino: JSONArray, mes: String?, primeiro: Boolean, u
             Spacer(Modifier.width(12.dp))
             Texto(medidaDoTreino(treino), Letra.corpo.copy(peso = 700))
         }
-    }
-}
-
-/** Forma de biscoito do banco m3-formas: ondas em volta de um círculo. */
-@Composable
-private fun Biscoito(ondas: Int, fundo: Float, cor: Color, modifier: Modifier) {
-    Canvas(modifier) {
-        val raio = size.minDimension / 2
-        val caminho = Path()
-        for (i in 0 until 240) {
-            val a = i / 240f * 2 * PI.toFloat()
-            val r = raio * (1 - fundo + fundo * (1 + cos(ondas * a)) / 2)
-            val x = center.x + r * cos(a)
-            val y = center.y + r * sin(a)
-            if (i == 0) caminho.moveTo(x, y) else caminho.lineTo(x, y)
-        }
-        caminho.close()
-        drawPath(caminho, cor)
     }
 }
 
@@ -201,21 +182,22 @@ internal fun Sono(registros: Registros, dia: String) {
                 },
                 Letra.numero(28f)
             )
-            Hipnograma(noite, Modifier.fillMaxWidth().padding(vertical = 12.dp).height(96.dp))
+            FasesDaNoite(noite, Modifier.padding(top = 12.dp))
+            val percentual = Letra(14f, 20f, 700).estilo().toSpanStyle()
             listOf('a' to "Acordado", 'r' to "REM", 'l' to "Leve", 'd' to "Profundo").forEach { (fase, nome) ->
                 val minutos = noite.minutos(fase)
                 val parte = minutos.toFloat() / noite.duracao
-                Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                     Texto(
                         buildAnnotatedString {
                             append("$nome ")
-                            withStyle(SpanStyle(color = coresDasFases.getValue(fase))) { append("${(parte * 100).roundToInt()}%") }
+                            withStyle(percentual.copy(color = coresDasFases.getValue(fase))) { append("${(parte * 100).roundToInt()}%") }
                         },
-                        Letra(12f, 16f, 600)
+                        Letra(14f, 20f, 400)
                     )
-                    Texto(duracao(minutos), Letra.nota)
+                    Texto(duracao(minutos), Letra(14f, 20f, 400))
                 }
-                Box(Modifier.padding(top = 4.dp).fillMaxWidth().height(8.dp).clip(RoundedCornerShape(999.dp)).background(cores.linha)) {
+                Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(999.dp)).background(cores.linha)) {
                     Box(Modifier.fillMaxWidth(parte.coerceIn(0f, 1f)).fillMaxHeight().background(coresDasFases.getValue(fase)))
                 }
             }
@@ -245,6 +227,7 @@ internal fun Sono(registros: Registros, dia: String) {
     SonoDaSemana(registros, dia)
 }
 
+/** Barras da semana com meta: a noite que bate a meta muda de cor e ganha a flor com a marca. */
 @Composable
 private fun SonoDaSemana(registros: Registros, dia: String) {
     val cores = LocalCores.current
@@ -255,31 +238,66 @@ private fun SonoDaSemana(registros: Registros, dia: String) {
     val topo = maxOf(alvo, conhecidos.maxOrNull() ?: 0.0, 1.0)
     Cartao {
         Texto("Tempo de sono nos últimos 7 dias", Letra.cartao)
-        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Texto(if (conhecidos.isEmpty()) "–" else duracao((conhecidos.average() * 60).roundToInt()), Letra.numero(32f), cores.primario)
-            Column(Modifier.padding(bottom = 4.dp)) {
-                Texto("média por noite", Letra.nota, cores.suave)
-                Texto("linha: meta ${num(alvo, 1)} h", Letra.nota, cores.suave)
-            }
+        Row(
+            Modifier.padding(top = 6.dp, bottom = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Texto(if (conhecidos.isEmpty()) "–" else duracao((conhecidos.average() * 60).roundToInt()), Letra.numero(36f), cores.primario)
+            Texto("média por noite\nlinha: meta ${horasEMinutos(alvo)}", Letra.nota, cores.suave)
         }
-        Box(Modifier.fillMaxWidth().padding(top = 12.dp).height(120.dp)) {
-            Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Bottom) {
-                valores.forEach { v ->
-                    Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.BottomCenter) {
+        Box(Modifier.fillMaxWidth().height(204.dp)) {
+            Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                dias.forEachIndexed { i, d ->
+                    val v = valores[i] ?: 0.0
+                    val bateu = v > 0 && v >= alvo
+                    val descricao = "Dia ${d.takeLast(2).toInt()}: ${if (v > 0) horasEMinutos(v) else "sem registro"}${if (bateu) ", meta batida" else ""}"
+                    Column(
+                        Modifier.weight(1f).fillMaxHeight().semantics(mergeDescendants = true) { contentDescription = descricao },
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Texto(if (v > 0) horasEMinutos(v) else "", Letra(11f, 16f, 400), cores.suave, linhas = 1)
+                        Spacer(Modifier.weight(1f))
+                        if (bateu) Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
+                            Forma(FormaM3.Flor, cores.terciario, Modifier.fillMaxSize())
+                            Simbolo(Simbolos.CONFIRMA, cores.cartao, 14.dp)
+                        }
+                        ColunaDaNoite(registros.noite(d), bateu, Modifier.widthIn(max = 30.dp).fillMaxWidth().height((v / topo * 130).toFloat().dp))
+                        val escolhido = d == dia
                         Box(
-                            Modifier.fillMaxWidth().fillMaxHeight(((v ?: 0.0) / topo).toFloat().coerceIn(0.05f, 1f))
-                                .background(if (v == null) cores.linha else if (v >= alvo) cores.terciario else cores.primario, RoundedCornerShape(999.dp))
-                        )
+                            Modifier.size(26.dp, 22.dp).background(if (escolhido) cores.primario else Color.Transparent, RoundedCornerShape(999.dp)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Texto(d.takeLast(2).toInt().toString(), Letra(12f, 16f, if (escolhido) 700 else 400), if (escolhido) cores.sobrePrimario else cores.texto)
+                        }
                     }
                 }
             }
-            LinhaDaMeta(cores.suave, Modifier.fillMaxWidth().padding(top = (120 * (1 - alvo / topo)).toFloat().coerceIn(0f, 116f).dp).height(2.dp))
-        }
-        Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            dias.forEach { Texto(it.takeLast(2), Letra.nota, cores.suave, Modifier.weight(1f), TextAlign.Center) }
+            LinhaDaMeta(
+                cores.texto.copy(alpha = 0.3f),
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(bottom = (24 + alvo / topo * 130 - 1).toFloat().coerceAtLeast(0f).dp).height(2.dp)
+            )
         }
     }
 }
+
+/** Coluna de uma noite: as fases empilhadas, ou uma cor só quando a meta foi batida. */
+@Composable
+private fun ColunaDaNoite(noite: Noite?, bateu: Boolean, modifier: Modifier) {
+    val cores = LocalCores.current
+    val fases = if (bateu) emptyList() else listOf('a', 'r', 'l', 'd').mapNotNull { fase ->
+        val minutos = noite?.minutos(fase) ?: 0
+        if (minutos > 0) fase to minutos else null
+    }
+    Column(modifier.clip(RoundedCornerShape(999.dp)).background(if (bateu) cores.terciario else cores.primario)) {
+        fases.forEach { (fase, minutos) ->
+            Box(Modifier.fillMaxWidth().weight(minutos.toFloat()).background(coresDasFases.getValue(fase)))
+        }
+    }
+}
+
+private fun horasEMinutos(horas: Double): String = (horas * 60).roundToInt().let { "%dh%02d".format(it / 60, it % 60) }
 
 @Composable
 internal fun Vitais(registros: Registros, dia: String) {
@@ -359,7 +377,7 @@ internal fun Nutricao(registros: Registros, dia: String, agua: (Int) -> Unit) {
                     Texto("Meta", cor = cores.sobreRecipiente)
                     Spacer(Modifier.width(8.dp))
                     Texto(
-                        "${num(alvo.toDouble())} ml", Letra.corpo.copy(peso = 700), cores.sobreRecipiente,
+                        "${num(alvo.toDouble())} ml", Letra.corpo.copy(peso = 850), cores.sobreRecipiente,
                         Modifier.background(cores.recipiente, RoundedCornerShape(999.dp)).padding(horizontal = 14.dp, vertical = 12.dp),
                         linhas = 1
                     )
@@ -428,11 +446,11 @@ private fun Composicao(registros: Registros, dia: String, kg: Double) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Column {
                 Texto("Peso em ${dataCompleta(dia)}", Letra.nota, cores.suave)
-                Texto("${num(kg, 1)} kg", Letra.numero(32f).copy(largura = 115f))
+                Texto("${num(kg, 1)} kg", Letra.numero(32f).copy(peso = 850, largura = 115f))
             }
             if (imc != null) Column(horizontalAlignment = Alignment.End) {
                 Texto("IMC deste peso", Letra.nota, cores.suave)
-                Texto(num(imc, 1), Letra.numero(32f).copy(largura = 115f), classe?.second ?: cores.texto)
+                Texto(num(imc, 1), Letra.numero(32f).copy(peso = 850, largura = 115f), classe?.second ?: cores.texto)
             }
         }
         if (classe != null) Texto(classe.first, Letra.botao, classe.second)
@@ -484,7 +502,7 @@ internal fun Perfil(registros: Registros) {
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(Modifier.size(136.dp), contentAlignment = Alignment.Center) {
-            Biscoito(7, 0.11f, cores.primario, Modifier.fillMaxSize())
+            Forma(FormaM3.Cookie9, cores.primario, Modifier.fillMaxSize())
             Texto(nome.take(1).uppercase().ifEmpty { "?" }, Letra(57f, 64f, 800), cores.sobrePrimario)
         }
         Texto(nome.ifBlank { "–" }, Letra(32f, 37f, 850), modifier = Modifier.padding(top = 14.dp), alinhar = TextAlign.Center)
@@ -503,12 +521,13 @@ internal fun Perfil(registros: Registros) {
 @Composable
 private fun Dado(nome: String, valor: String, unidade: String, apoio: String, forma: RoundedCornerShape, modifier: Modifier) {
     val cores = LocalCores.current
+    val menor = Letra(12f, 20f, 500, 96f).estilo().toSpanStyle()
     Column(modifier.clip(forma).background(cores.primario.copy(alpha = 0.14f)).padding(horizontal = 12.dp, vertical = 14.dp)) {
         Texto(nome, Letra(12f, 20f, 400), linhas = 1)
         Texto(
             buildAnnotatedString {
                 append(valor)
-                withStyle(SpanStyle(fontSize = 12.sp)) { append(" $unidade") }
+                withStyle(menor) { append(" $unidade") }
             },
             Letra(22f, 26f, 700)
         )
@@ -519,7 +538,7 @@ private fun Dado(nome: String, valor: String, unidade: String, apoio: String, fo
 @Composable
 internal fun Ajustes(registros: Registros, ler: () -> Unit) {
     val cores = LocalCores.current
-    Titulo("Ajustes")
+    Titulo("Ajustes", topo = 24.dp, base = 16.dp)
     Texto("Seus dados", Letra(14f, 20f, 500, 110f, 100f), cores.primario, Modifier.padding(start = 16.dp, bottom = 8.dp))
     ItemLista(Simbolos.CONEXAO, cores.circuloConexao, "Conexão Saúde", "Ler passos, sono, coração e peso", cantoDeGrupo(0, 1), ler)
     val regs = registros.estado.optJSONObject("hc")?.optInt("regs") ?: 0

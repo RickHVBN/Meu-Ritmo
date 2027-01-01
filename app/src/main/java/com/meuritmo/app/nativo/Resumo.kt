@@ -101,14 +101,16 @@ private class Conteudo(
     val grafico: (@Composable (Modifier) -> Unit)? = null
 )
 
+private val unidadeDoWidget by lazy { Letra(14f, 14f, 600, rond = 0f).estilo().toSpanStyle() }
+
 private fun medida(valor: String, unidade: String? = null) = buildAnnotatedString {
     append(valor)
-    if (unidade != null) withStyle(SpanStyle(fontSize = 14.sp)) { append(" $unidade") }
+    if (unidade != null) withStyle(unidadeDoWidget) { append(" $unidade") }
 }
 
 private fun horas(horas: Int, minutos: Int) = buildAnnotatedString {
     append(horas.toString())
-    withStyle(SpanStyle(fontSize = 14.sp)) { append("h ") }
+    withStyle(unidadeDoWidget) { append("h ") }
     append("%02d".format(minutos))
 }
 
@@ -126,13 +128,15 @@ private fun Widget(peca: Peca, registros: Registros, dia: String, modifier: Modi
         if (peca.id == "ativ") Atividade(registros, dia, peca.largo)
         else {
             val c = conteudo(peca, registros, dia)
-            if (peca.largo && c.grafico != null && peca.id != "seq" && peca.id != "agua") {
+            if (peca.largo && c.grafico != null) {
                 Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     Column(Modifier.weight(0.46f).fillMaxHeight(), verticalArrangement = Arrangement.Bottom) {
                         Texto(c.valor, Letra.numero(44f), corDoValor)
                         Texto(c.apoio, Letra(12f, 16f, 600), c.cor, Modifier.padding(top = 2.dp))
                     }
-                    c.grafico.invoke(Modifier.weight(0.54f).fillMaxHeight())
+                    Box(Modifier.weight(0.54f).fillMaxHeight(), contentAlignment = Alignment.BottomCenter) {
+                        c.grafico.invoke(Modifier.fillMaxSize())
+                    }
                 }
             } else {
                 Texto(c.valor, Letra.numero(if (peca.largo) 44f else 31f), corDoValor)
@@ -258,7 +262,7 @@ private fun conteudo(peca: Peca, registros: Registros, dia: String): Conteudo {
         }
         else -> {
             val v = registros.valor(peca.id, dia)
-            val cor = if (peca.id == "km") cores.primario else cores.terciario
+            val cor = cores.terciario
             val unidade = peca.id
             Conteudo(medida(num(v, if (peca.id == "km") 1 else 0), unidade), meta(v, registros.meta(peca.id)), cor) { m ->
                 Barras(registros.semana(peca.id, dia), cor, m, letras, registros.meta(peca.id))
