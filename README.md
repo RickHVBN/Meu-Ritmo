@@ -53,6 +53,7 @@ O código é distribuído sob a GPL 3 (arquivo LICENSE). O nome, o ícone e o Br
 
 - [Privacidade](PRIVACIDADE.md)
 - [Termos de uso](TERMOS.md)
+- [Uso de IA](AI-USE.md)
 
 Link da nossa comunidade no Telegram: https://t.me/+i6vsd1YOv3w3MWI5
 
