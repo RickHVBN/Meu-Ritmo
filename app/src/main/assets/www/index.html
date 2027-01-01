@@ -692,9 +692,9 @@ return det(w)+`<div class="k" style="margin-top:10px"><h2>${w[5].parts?'Exercíc
 let aba='h';
 treinos=function(){const soma=(l,g)=>l.reduce((s,w)=>s+g(w),0),desde=(a,b)=>D.w.filter(w=>{const x=(END-ms(w[0]))/864e5;return x>=a&&x<b}),s7=desde(0,7),t=soma(s7,w=>w[2]),dif=t-soma(desde(7,14),w=>w[2]),x=acwr(MAX),st=!x?'sem base':x.r<.8?'abaixo do habitual':x.r<=1.5?'equilibrada':'acima do habitual';
 const anos=[...new Set(D.w.map(w=>w[0].slice(0,4)))].sort().reverse(),noAno=D.w.filter(w=>yr=='Todos'||w[0].startsWith(yr)),tipos={};noAno.forEach(w=>{const o=tipos[w[1]]??=[0,0];o[0]++;o[1]+=w[2]});const ordem=Object.entries(tipos).sort((a,b)=>b[1][0]-a[1][0]);if(act!='Todas'&&!tipos[act])act='Todas';
-const l=noAno.filter(w=>act=='Todas'||w[1]==act).sort((a,b)=>(b[0]+b[5].at).localeCompare(a[0]+a[5].at));
+const l=noAno.filter(w=>(act=='Todas'||w[1]==act)&&(!day||w[0]==day)).sort((a,b)=>(b[0]+b[5].at).localeCompare(a[0]+a[5].at));
 const sel=(id,op,v)=>`<select data-f="${id}" aria-label="${id=='yr'?'Período':'Atividade'}" style="flex:1;min-width:0;font:inherit;color:inherit;background:var(--c);border:0;border-radius:var(--canto-16);padding:10px">${op.map(([k,n])=>`<option value="${esc(k)}" ${k==v?'selected':''}>${esc(n)}</option>`).join('')}</select>`;
-let h=`<h1>Treinos</h1><button class="k" data-k="load" style="display:block;width:100%;text-align:left"><div class="m">Últimos 7 dias</div><div class="n">${hmin(t)}</div><div class="m">${s7.length} ${s7.length==1?'treino':'treinos'} · ${dif>=0?'▲':'▼'} ${hmin(Math.abs(dif))} · carga ${st} ›</div></button>
+let h=`<h1>Treinos</h1>${nav()}<button class="k" data-k="load" style="display:block;width:100%;text-align:left"><div class="m">Últimos 7 dias</div><div class="n">${hmin(t)}</div><div class="m">${s7.length} ${s7.length==1?'treino':'treinos'} · ${dif>=0?'▲':'▼'} ${hmin(Math.abs(dif))} · carga ${st} ›</div></button>
 <div style="display:flex;gap:6px;margin:14px 0 10px">${[['h','Histórico'],['a','Análise']].map(([k,n])=>`<button class="pill" data-tg="aba" data-v="${k}" style="flex:1;${aba==k?'background:var(--t);color:var(--bg);font-weight:700':'background:var(--c)'}">${n}</button>`).join('')}</div>
 <div style="display:flex;gap:8px">${sel('yr',[['Todos','Todo o período'],...anos.map(y=>[y,y])],yr)}${sel('act',[['Todas','Todas atividades'],...ordem.map(([n])=>[n,n])],act)}</div>`;
 if(aba=='h'){let mes='',dentro='';for(const w of l.slice(0,qtd)){const m=w[0].slice(0,7);if(m!=mes){if(mes)h+=`<div class="k lista-tr" style="padding:2px 14px">${dentro}</div>`;mes=m;dentro='';h+=`<h2 style="margin:18px 4px 8px">${new Date(m+'-15').toLocaleDateString('pt-BR',{month:'long',year:'numeric'})}</h2>`}
@@ -731,7 +731,7 @@ const n=prof.nasc,idade=n?+w[0].slice(0,4)-+n.slice(0,4)-(w[0].slice(5)<n.slice(
 const pos=x=>Math.max(0,Math.min(100,(x-15)/20*100));
 return cab+`<div style="display:flex;justify-content:space-between;gap:10px"><div><div class="m">Peso em ${dt(w[0])}</div><div class="n">${f(w[1],1)} <small>kg</small></div></div><div><div class="m">IMC deste peso</div><div class="n" style="color:${c?c[1]:'inherit'}">${v?f(v,1):'–'}</div></div></div>${c?`<div style="font-weight:700;color:${c[1]}">${c[0]}</div>
 <div style="position:relative;display:flex;height:10px;margin:10px 0 4px;border-radius:var(--canto-cheio)"><i style="width:17.5%;background:#c9960c"></i><i style="width:32.5%;background:#2ea043"></i><i style="width:25%;background:#e8710a"></i><i style="width:25%;background:#d92d45"></i><b style="position:absolute;left:${pos(v)}%;top:-3px;width:3px;height:16px;background:var(--t)"></b></div>`:`<p class="m">${v?'A faixa de adulto vale dos 20 aos 59 anos, na data do peso.':'Preencha a altura no Perfil.'}</p>`}</div>`}
-const T={ativ:()=>`${seg(SA).replace('class="seg"','class="seg seg-ativ"')}<h1>Atividade diária</h1>${atividade()}`,
+const T={ativ:()=>`${seg(SA).replace('class="seg"','class="seg seg-ativ"')}<h1>Atividade diária</h1>${nav()}${atividade()}`,
 sono:()=>`<h1>Sono</h1>${nav()}${night()}<button class="pill" data-k="sleep" data-verh="1" style="margin-top:12px;background:var(--c)">Ver histórico do sono</button>`,
 vitais:()=>`<h1 style="font-size:1.625rem">Informações Vitais</h1>${nav()}${grade(['fc','hr','spo2','weight','load'])}`,
 mente:()=>typeof menteTela=='function'?menteTela(nav(),grade(['stress'])):`<h1 style="font-size:1.625rem">Consciência Plena</h1>${nav()}${grade(['stress','energy'])}<div class="k" style="margin-top:10px;text-align:center"><h2>Respiração guiada, 1 minuto</h2><p class="m">Seis ciclos de 4 s inspirando e 6 s soltando.</p><button class="pill" data-resp="abrir" style="margin-top:12px;background:var(--p);color:var(--op)">Abrir respiração</button></div>`,
@@ -5999,7 +5999,7 @@ html body #v .seg:has([data-t="ativ"]) button:active{scale:.95}
 <script id="sobre-m3-js">
 (()=>{const v=document.getElementById('v');if(!v)return;
 const e=t=>String(t??'').replace(/&/g,'&').replace(/</g,'<').replace(/>/g,'>').replace(/"/g,'"');
-const u={"versao": "0.1.105.35", "mudancas": ["A leitura da Conexão Saúde deixa de guardar todas as amostras na memória e entrega o resultado em partes.", "Os registros grandes ficam em arquivo no aparelho, e o backup passa a incluir esses registros.", "Beta estável pública.", "As telas e os widgets dos dados novos da Conexão Saúde passam a aparecer.", "Voltam o esmaecimento na troca de telas e a sincronização dos lembretes com o Android.", "Lembretes passam a chegar no horário marcado, inclusive com minutos.", "Desligar uma categoria no app ou no Android desliga a mesma categoria no outro.", "Ao voltar dos recentes, a tela não fica roxa.", "A troca de telas ganhou um esmaecimento.", "A água volta a ficar na notificação ao vivo durante o horário dos lembretes. Escolher um horário não trava a tela. A leitura da Conexão Saúde atualiza os dados sem reiniciar o app. Oxigênio e batimentos entram nos gráficos que a tela de sono já tem. A abertura não pula com o toque e continua em movimento enquanto o app carrega. O treino mostra distância, calorias, passos e batimentos quando a Conexão Saúde entrega esses registros. A Conexão Saúde passa a pedir todos os tipos da lista, inclusive os que ainda não têm tela, e o acesso adicional inclui dados anteriores, leitura em segundo plano e trajeto do exercício."]};
+const u={"versao": "0.1.105.36", "mudancas": ["A leitura mostra quantos registros já entraram e salva aos poucos. Os treinos deixam de sumir. A tela de sono mostra o oxigênio quando há medição.", "Os widgets novos se chamam Sinais, Medidas, Movimento, Nutrição, Atenção plena e Ciclo.", "A leitura da Conexão Saúde deixa de guardar todas as amostras na memória e entrega o resultado em partes.", "Os registros grandes ficam em arquivo no aparelho, e o backup passa a incluir esses registros.", "Beta estável pública.", "As telas e os widgets dos dados novos da Conexão Saúde passam a aparecer.", "Voltam o esmaecimento na troca de telas e a sincronização dos lembretes com o Android.", "Lembretes passam a chegar no horário marcado, inclusive com minutos.", "Desligar uma categoria no app ou no Android desliga a mesma categoria no outro.", "Ao voltar dos recentes, a tela não fica roxa.", "A troca de telas ganhou um esmaecimento.", "A água volta a ficar na notificação ao vivo durante o horário dos lembretes. Escolher um horário não trava a tela. A leitura da Conexão Saúde atualiza os dados sem reiniciar o app. Oxigênio e batimentos entram nos gráficos que a tela de sono já tem. A abertura não pula com o toque e continua em movimento enquanto o app carrega. O treino mostra distância, calorias, passos e batimentos quando a Conexão Saúde entrega esses registros. A Conexão Saúde passa a pedir todos os tipos da lista, inclusive os que ainda não têm tela, e o acesso adicional inclui dados anteriores, leitura em segundo plano e trajeto do exercício."]};
 const tela=()=>{const barras=[[100,178,94],[154,134,206],[208,154,232],[262,154,232],[316,134,206],[370,178,94]].map(([x,y,alt])=>`<rect x="${x}" y="${y}" width="42" height="${alt}" rx="21"/>`).join('');
 return `<div class="abt-hero"><div class="abt-ic"><svg viewBox="100 134 312 252" aria-hidden="true">${barras}</svg></div><b>Meu Ritmo</b><span class="abt-v">Versão ${e(u.versao)}</span></div><h2 class="abt-h">Novidades desta versão</h2><div class="abt-l">${u.mudancas.map(x=>`<div>${e(x)}</div>`).join('')}</div><p class="abt-nota" data-sm="1">As alterações ficam salvas neste aparelho.</p>`};
 function monta(){const h=v.querySelector(':scope>h1'),nome=h&&h.textContent.includes('Sobre o app')&&'Sobre o app';
@@ -6665,7 +6665,7 @@ const grupos=GRUPOS.map(([nome,,itens])=>{const n=itens.filter(([s])=>tem(s)).le
 return `<details class="hx-g"><summary><span class="hx-ico" aria-hidden="true">${ICO[nome]}</span><span class="hx-t"><b>${nome}</b><small>${itens.map(i=>i[1]).slice(0,2).join(', ')}${itens.length>2?' e mais':''}</small></span><span class="hx-chip${ok?' ok':n?' meio':''}">${ok?'✓':n+' de '+itens.length}<span class="hx-sr">${ok?'Concedido':''}</span></span></summary><ul>${itens.map(([s,t])=>`<li class="${tem(s)?'ok':''}"><span>${t}</span><small>${tem(s)?'Concedido':'Pendente'}</small></li>`).join('')}</ul>${nome==='Acesso adicional'?'<p>Sem os dados anteriores, a leitura vai só até os últimos 30 dias. Em segundo plano, o app pode ler quando não estiver em uso. O trajeto do exercício fica em Sempre permitir.</p>':''}</details>`}).join('');
 const lendo=!!window.__hcLendo,falta=!apk||st.disponivel==='nao'||st.disponivel==='atualizar';
 const [cls,titulo]=lendo?['lendo','Lendo seus dados']:falta?['off',!apk?'Só no aplicativo':st.disponivel==='nao'?'Não instalada':'Precisa atualizar']:c.erro?['erro','Não deu para ler']:!on?['off','Sincronização pausada']:!dados?['off','Falta permitir o acesso']:['ok','Conectado'];
-const sub=lendo?(window.__hcMsg||'Pode levar alguns minutos. Deixe esta tela aberta.'):aviso||c.erro||('Última leitura: '+ha(c.quando));
+const sub=lendo?((window.__hcRegs?window.__hcRegs.toLocaleString('pt-BR')+' registros. ':'')+(window.__hcMsg||'Pode levar alguns minutos. Deixe esta tela aberta.')):aviso||c.erro||('Última leitura: '+ha(c.quando)+(c.regs?' · '+Number(c.regs).toLocaleString('pt-BR')+' registros':''));
 return `<button class="back" data-back>‹ Voltar</button><h1>Conexão Saúde</h1><div class="hx">
 <section class="hx-heroi ${cls}" aria-live="polite"><span class="hx-forma" aria-hidden="true">${cls==='ok'?'✓':'❤'}</span><h2>${titulo}</h2><p>${esc(sub)}</p>
 ${lendo?'<div class="hx-barra" role="progressbar" aria-label="Lendo"><i></i></div>':''}
@@ -6688,12 +6688,13 @@ if(window.__hcLendo)return;
 if(!window.AndroidSaude){alert('A Conexão Saúde só funciona no aplicativo instalado.');return}
 const st=window.__hcEstado,ped=st&&st.pedir||[];
 if(ped.length&&ped.some(p=>!(st.permissoes||[]).includes(p))){AndroidSaude.pedir();return}
-window.__hcLendo=true;window.__hcMsg='Procurando o início do histórico…';
+window.__hcLendo=true;window.__hcRegs=0;window.__hcMsg='Procurando o início do histórico…';
 if(typeof cfs!=='undefined'&&cfs==='conexao')render();
 try{AndroidSaude.ler()}catch(e){window.__hcLendo=false;alert('Não consegui começar a leitura.')}}
-window.hcProgresso=function(msg){window.__hcMsg=String(msg||'');if(typeof cfs!=='undefined'&&cfs==='conexao'&&window.__hcLendo&&typeof render==='function')render()};
+window.hcProgresso=function(msg){window.__hcMsg=String(msg||'');const n=String(msg||'').match(/(\d+)\s+registros/);if(n)window.__hcRegs=+n[1];if(typeof cfs!=='undefined'&&cfs==='conexao'&&window.__hcLendo&&typeof render==='function')render()};
 window.hcReceber=function(raw){
-window.__hcLendo=false;window.__hcMsg='';
+const parcial=!!(raw&&typeof raw==='object'&&raw.parcial)||(typeof raw==='string'&&raw.indexOf('"parcial":true')>=0);
+if(!parcial){window.__hcLendo=false;window.__hcMsg=''}
 let o;try{o=typeof raw==='string'?JSON.parse(raw):raw}catch(e){o=null}
 if(!o||o.erro){const c=hcCfg();c.erro=(o&&o.erro)||'Não consegui ler a Conexão Saúde.';porJ('hc',c);if(typeof cfs!=='undefined'&&cfs==='conexao'){alert(c.erro);render()}return}
 const im=lerJ('imp',{}),dias=o.dias||{};
@@ -6701,9 +6702,9 @@ for(const k in dias){if(!im[k]||typeof im[k]!=='object'||Array.isArray(im[k]))im
 if(!porJ('imp',im))return;
 const ex=lerJ('extra',{w:[],hrday:{}});if(!Array.isArray(ex.w))ex.w=[];
 const chave=w=>w[0]+' '+((w[5]&&w[5].at)||'');
-const fica=ex.w.filter(a=>a[4]!=='Conexão Saúde'),tem=new Set(fica.map(chave));
-for(const w of o.treinos||[]){const velho=fica.find(a=>chave(a)===chave(w));if(!velho||!w[5])continue;if(!(+velho[3]>0)&&+w[3]>0)velho[3]=w[3];if(!(+velho[5].km>0)&&+w[5].km>0)velho[5].km=w[5].km;if(!(velho[5].hr&&velho[5].hr.length)&&w[5].hr)velho[5].hr=w[5].hr;if(w[1]&&velho[1]=='Exercício')velho[1]=w[1]}
-ex.w=fica.concat((o.treinos||[]).filter(w=>w&&w[5]&&w[5].at&&!tem.has(chave(w))));
+const mapa=new Map(ex.w.map(w=>[chave(w),w]));
+for(const w of o.treinos||[]){if(!w||!w[5]||!w[5].at)continue;const k=chave(w),velho=mapa.get(k);if(!velho){mapa.set(k,w);continue}if(!(+velho[3]>0)&&+w[3]>0)velho[3]=w[3];if(!(+velho[5].km>0)&&+w[5].km>0)velho[5].km=w[5].km;if(!(velho[5].hr&&velho[5].hr.length)&&w[5].hr)velho[5].hr=w[5].hr;if(w[1]&&velho[1]=='Exercício')velho[1]=w[1]}
+ex.w=[...mapa.values()];
 porJ('extra',ex);
 const ag=lerJ('agua',{meta:2000,d:{}});ag.d=ag.d||{};
 for(const d in (o.agua||{}))ag.d[d]=Math.max(+ag.d[d]||0,Math.round(+o.agua[d]||0));
@@ -6714,7 +6715,7 @@ if(o.gps){const imGps=lerJ('imp',{});imGps.gps={...(imGps.gps||{}),...o.gps};por
 try{localStorage.setItem('aguaRev',String((+(localStorage.getItem('aguaRev')||0))+1))}catch(e){}
 if(o.altura>=50&&o.altura<=250){const p=lerJ('perfil',{});if(!(+p.altura>0)){p.altura=o.altura;porJ('perfil',p)}}
 const c=hcCfg();c.quando=Date.now();c.regs=+o.regs||0;c.janela=+o.janela||0;c.todo=!!o.todo;c.de=o.de||'';c.ate=o.ate||'';c.vfc=+o.vfc||0;c.erro='';c.ligado=c.ligado!==false;porJ('hc',c);
-try{localStorage.setItem('hc-feito',new Date().toLocaleDateString('sv'))}catch(e){}
+if(!parcial)try{localStorage.setItem('hc-feito',new Date().toLocaleDateString('sv'))}catch(e){}
 const diaAntes=typeof day!=='undefined'?day:null;
 for(const k in dias){if(/^(night|p5|leit|hora|andar|basal|gasto|vac|sn|ref|gps|ecgt)$/.test(k)){Object.assign(D[k]||(D[k]={}),dias[k]);continue}if(!D[k])continue;const mapa=Object.fromEntries(D[k]);for(const[d,v]of Object.entries(dias[k]))mapa[d]=v;D[k]=Object.entries(mapa).sort()}
 if(typeof reaplicar==='function')reaplicar();
@@ -7110,11 +7111,11 @@ addEventListener('visibilitychange',()=>{if(!document.hidden)window.notifSincron
 <script id="telas-hc">
 (()=>{
 const TELAS={
- 'hc-sinais':['Sinais lidos',[['glicemia','Glicemia','mg/dL'],['pressao','Pressão arterial',''],['respiracao','Ritmo respiratório','rpm'],['temperatura','Temperatura corporal','°C'],['temperaturaBasal','Temperatura basal','°C'],['pele','Temperatura da pele','°C']]],
- 'hc-corpo':['Medidas lidas',[['gordura','Gordura corporal','%'],['massaMagra','Massa magra','kg'],['osso','Massa óssea','kg'],['aguaCorporal','Água corporal','kg'],['metabolica','Taxa metabólica basal','kcal']]],
- 'hc-mov':['Movimento lido',[['elevacao','Ganho de elevação','m'],['velocidade','Velocidade','km/h'],['potencia','Potência','W'],['vo2','VO₂ máx.','ml/kg/min'],['cadeira','Impulsos na cadeira de rodas',''],['plano','Planos de treino',''],['cadenciaPassos','Cadência de passos',''],['cadenciaPedal','Cadência de pedal','']]],
- 'hc-nutri':['Nutrição lida',[['nutricao','Refeições','']]],
- 'hc-mente':['Mindfulness',[['mindfulness','Sessões','']]],
+ 'hc-sinais':['Sinais',[['glicemia','Glicemia','mg/dL'],['pressao','Pressão arterial',''],['respiracao','Ritmo respiratório','rpm'],['temperatura','Temperatura corporal','°C'],['temperaturaBasal','Temperatura basal','°C'],['pele','Temperatura da pele','°C']]],
+ 'hc-corpo':['Medidas',[['gordura','Gordura corporal','%'],['massaMagra','Massa magra','kg'],['osso','Massa óssea','kg'],['aguaCorporal','Água corporal','kg'],['metabolica','Taxa metabólica basal','kcal']]],
+ 'hc-mov':['Movimento',[['elevacao','Ganho de elevação','m'],['velocidade','Velocidade','km/h'],['potencia','Potência','W'],['vo2','VO₂ máx.','ml/kg/min'],['cadeira','Impulsos na cadeira de rodas',''],['plano','Planos de treino',''],['cadenciaPassos','Cadência de passos',''],['cadenciaPedal','Cadência de pedal','']]],
+ 'hc-nutri':['Nutrição',[['nutricao','Refeições','']]],
+ 'hc-mente':['Atenção plena',[['mindfulness','Sessões','']]],
  'hc-ciclo':['Ciclo',[['menstruacao','Menstruação','h'],['fluxo','Fluxo',''],['escape','Escape',''],['muco','Muco cervical',''],['ovulacao','Teste de ovulação',''],['atividadeSexual','Atividade sexual','']]]
 };
 const outros=()=>{try{return JSON.parse(DadosApp.ler('hc-outros'))||{}}catch(e){return{}}};
@@ -7122,11 +7123,11 @@ const ultimo=k=>{const a=outros()[k]?.itens;return a&&a.length?a[a.length-1]:nul
 window.telaHc=function(id){
  const t=TELAS[id];if(!t)return '<div class="k"><p class="m">Sem tela para este dado.</p></div>';
  const o=outros();
- const blocos=t[1].map(([k,n,u])=>{const g=o[k],itens=g?.itens||[];const linhas=itens.slice().reverse().slice(0,12).map(x=>`<div class="r"><span>${String(x[0]||'').replace('T',' ').slice(0,16)}</span><b>${x[1]??'–'}${u?' '+u:''}</b></div>`).join('');
-  return `<div class="k" style="margin-top:10px"><h2>${n}</h2><div class="n">${g?g.n:0} <small>registros</small></div>${linhas||'<p class="m">Nada lido ainda. Atualize a Conexão Saúde.</p>'}</div>`}).join('');
- return `<button class="back" data-back>‹ Voltar</button><h1>${t[0]}</h1>${blocos}`;
+ const blocos=t[1].map(([k,n,u])=>{const g=o[k],itens=g?.itens||[],ultimoItem=itens.length?itens[itens.length-1]:null;const linhas=itens.slice().reverse().slice(0,12).map(x=>`<div class="r"><span>${String(x[0]||'').replace('T',' ').slice(0,16)}</span><b>${x[1]??'–'}${u?' '+u:''}</b></div>`).join('');
+  return `<div class="k" style="margin-top:10px"><h2>${n}</h2><div class="n">${ultimoItem?ultimoItem[1]:'–'}${ultimoItem&&u?` <small>${u}</small>`:''}</div><p class="m">${g?g.n:0} registros${ultimoItem?' · último em '+String(ultimoItem[0]||'').replace('T',' ').slice(0,16):''}</p>${linhas||'<p class="m">Nada registrado ainda. Atualize a Conexão Saúde.</p>'}</div>`}).join('');
+ return `<button class="back" data-back>‹ Voltar</button><h1>${t[0]}</h1><p class="m">Leituras da Conexão Saúde neste aparelho.</p>${blocos}`;
 };
-const nomes={ 'hc-sinais':'Sinais lidos','hc-corpo':'Medidas lidas','hc-mov':'Movimento lido','hc-nutri':'Nutrição lida','hc-mente':'Mindfulness','hc-ciclo':'Ciclo'};
+const nomes={ 'hc-sinais':'Sinais','hc-corpo':'Medidas','hc-mov':'Movimento','hc-nutri':'Nutrição','hc-mente':'Atenção plena','hc-ciclo':'Ciclo'};
 Object.assign(W,nomes);
 try{const salvos=JSON.parse(localStorage.getItem('widgets'));if(Array.isArray(salvos))lay=salvos.filter(i=>W[i[0]])}catch(e){}
 try{if(!localStorage.getItem('w105')){for(const id of Object.keys(nomes))if(!lay.some(x=>x[0]==id))lay.push([id,'s']);localStorage.setItem('widgets',JSON.stringify(lay));localStorage.setItem('w105','1')}}catch(e){}
@@ -7134,17 +7135,9 @@ const antesBody=body;
 body=function(id,wide){
  if(!nomes[id])return antesBody(id,wide);
  const t=TELAS[id],primeiro=t[1].map(([k])=>ultimo(k)).find(Boolean);
+ const unidade=t[1].map(([k,,u])=>ultimo(k)?u:'').find(Boolean)||'';
  const txt=primeiro?String(primeiro[1]):'–';
- return `<div class="wx${wide?' l':''} vazio" style="--a:var(--p)"><div class="xt"><div class="xv">${txt}</div><div class="xl">${primeiro?String(primeiro[0]).slice(0,10):'Sem dados lidos'}</div></div></div>`;
-};
-const antesRender=render;
-render=function(){
- antesRender();
- const v=document.getElementById('v');if(!v||wk!=null||(key&&key!='ativ'))return;
- const botoes=[['vitais','hc-sinais','Ver sinais lidos'],['nutri','hc-nutri','Ver nutrição lida'],['nutri','hc-corpo','Ver medidas lidas'],['mente','hc-mente','Ver mindfulness'],['ativ','hc-mov','Ver movimento lido'],['perfil','hc-ciclo','Ver ciclo']];
- const lista=botoes.filter(b=>b[0]==tab||(b[0]=='ativ'&&(tab=='ativ'||key=='ativ')));
- if(!lista.length)return;
- v.insertAdjacentHTML('beforeend',lista.map(([,id,n])=>`<button class="k" data-k="${id}" style="margin-top:10px;width:100%;text-align:left"><h2>${n}</h2><div class="m">Dados da Conexão Saúde que ainda não tinham tela.</div></button>`).join(''));
+ return `<div class="wx${wide?' l':''}${primeiro?'':' vazio'}" style="--a:var(--p)"><div class="xt"><div class="xv">${txt}${primeiro&&unidade?` <small>${unidade}</small>`:''}</div><div class="xl">${primeiro?String(primeiro[0]).slice(0,10):'Sem registro'}</div></div></div>`;
 };
 if(typeof render=='function')render();
 })();
@@ -7152,11 +7145,42 @@ if(typeof render=='function')render();
 <script id="leitura-backup">
 (()=>{
 try{if(typeof KEYS!=='undefined'){if(!KEYS.includes('hc'))KEYS.push('hc');if(!KEYS.includes('hc-outros'))KEYS.push('hc-outros')}}catch(e){}
+function puxar(tam,trecho){
+ const n=tam();
+ let s='';
+ for(let i=0;i<n;i+=100000)s+=trecho(i,100000);
+ return s;
+}
+window.hcParcialArquivo=function(){
+ try{
+  const o=JSON.parse(puxar(()=>AndroidSaude.tamanhoParcial(),(i,n)=>AndroidSaude.trechoParcial(i,n)));
+  window.__hcRegs=+o.regs||window.__hcRegs||0;
+  if(o.msg)window.__hcMsg=o.msg+' '+window.__hcRegs.toLocaleString('pt-BR')+' registros';
+  if(o.dias&&typeof hcReceber==='function'){
+   const lendo=window.__hcLendo;
+   hcReceber(JSON.stringify(o));
+   window.__hcLendo=lendo;
+  }
+  if(typeof render==='function')render();
+ }catch(e){}
+};
+(()=>{
+ if(!window.AndroidErro)return;
+ let log='';
+ try{log=AndroidErro.ultimo()||''}catch(e){}
+ if(!log)return;
+ const tela=document.createElement('div');
+ tela.id='tela-erro';
+ tela.setAttribute('role','alertdialog');
+ tela.style.cssText='position:fixed;inset:0;z-index:9999;background:var(--bg,#141218);color:var(--t,#fff);padding:24px;overflow:auto;font:16px/1.4 sans-serif';
+ tela.innerHTML='<h1>O app fechou por um erro</h1><p>Este é o registro do último erro. Ele fica só neste aparelho.</p><pre style="white-space:pre-wrap;word-break:break-word"></pre><button type="button" id="erro-ok" style="min-height:48px;padding:0 18px;border:0;border-radius:999px;font:inherit">Continuar</button>';
+ tela.querySelector('pre').textContent=log;
+ document.body.append(tela);
+ tela.querySelector('#erro-ok').onclick=()=>{try{AndroidErro.limpar()}catch(e){}tela.remove()};
+})();
 window.hcReceberArquivo=function(){
  try{
-  const n=AndroidSaude.tamanhoLeitura();
-  let s='';
-  for(let i=0;i<n;i+=100000)s+=AndroidSaude.trechoLeitura(i,100000);
+  const s=puxar(()=>AndroidSaude.tamanhoLeitura(),(i,n)=>AndroidSaude.trechoLeitura(i,100000));
   if(typeof hcReceber==='function')hcReceber(s);
  }catch(e){
   window.__hcLendo=false;

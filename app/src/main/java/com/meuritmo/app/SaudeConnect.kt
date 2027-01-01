@@ -67,9 +67,14 @@ import kotlin.reflect.KClass
 class SaudeConnect(private val context: Context) {
     private val zona = ZoneId.systemDefault()
     private var andamento: ((String) -> Unit)? = null
+    private var parcial: ((String) -> Unit)? = null
 
     fun definirAndamento(aviso: AndamentoSaude) {
         andamento = { aviso.texto(it) }
+    }
+
+    fun definirParcial(aviso: (String) -> Unit) {
+        parcial = aviso
     }
 
     fun estadoBloqueante(): String = runBlocking {
@@ -206,9 +211,34 @@ class SaudeConnect(private val context: Context) {
         var ultimoAviso = 0L
         fun avisar(msg: String) {
             val agora = System.currentTimeMillis()
-            if (agora - ultimoAviso < 1500) return
+            if (agora - ultimoAviso < 400) return
             ultimoAviso = agora
-            andamento?.invoke(msg)
+            andamento?.invoke("$msg ${regs} registros")
+        }
+        fun mandarParcial(etapa: String) {
+            val o = JSONObject()
+            o.put("parcial", true)
+            o.put("regs", regs)
+            o.put("msg", etapa)
+            val dias = JSONObject()
+            fun mapa(nome: String, m: Map<String, out Number>) {
+                if (m.isEmpty()) return
+                val j = JSONObject()
+                m.forEach { (d, v) -> j.put(d, v) }
+                dias.put(nome, j)
+            }
+            mapa("steps", passos)
+            mapa("sleep", sono)
+            mapa("weight", peso)
+            if (noite.isNotEmpty()) {
+                val j = JSONObject()
+                noite.forEach { (d, a) -> j.put(d, a) }
+                dias.put("night", j)
+            }
+            if (treinos.length() > 0) o.put("treinos", treinos)
+            o.put("dias", dias)
+            parcial?.invoke(o.toString())
+            andamento?.invoke("$etapa ${regs} registros")
         }
         suspend fun <T : Record> cada(tipo: KClass<T>, nome: String, quando: (T) -> Instant, ate: (T) -> Instant = quando, bloco: (T) -> Unit) {
             if (!granted.contains(HealthPermission.getReadPermission(tipo))) return
@@ -239,6 +269,7 @@ class SaudeConnect(private val context: Context) {
                             }
                         }
                         token = resp.pageToken
+                        avisar("Lendo $nome…")
                     } catch (e: Exception) {
                         break
                     }
@@ -265,6 +296,7 @@ class SaudeConnect(private val context: Context) {
             }
         }
         passosReg.clear()
+        mandarParcial("Passos salvos.")
         cada(DistanceRecord::class, "distância", { it.startTime }, { it.endTime }) { r ->
             val d = dia(r.startTime)
             km[d] = (km[d] ?: 0.0) + r.distance.inMeters / 1000.0
@@ -299,6 +331,7 @@ class SaudeConnect(private val context: Context) {
                 noiteSessao[d] = r
             }
         }
+        mandarParcial("Sono salvo.")
         cada(WeightRecord::class, "peso", { it.time }) { r -> peso[dia(r.time)] = r.weight.inKilograms }
         cada(HeightRecord::class, "altura", { it.time }) { r ->
             val cm = (r.height.inMeters * 100).toInt()
@@ -311,10 +344,17 @@ class SaudeConnect(private val context: Context) {
             val valor = r.percentage.value
             oxSoma[d] = (oxSoma[d] ?: 0.0) + valor
             oxN[d] = (oxN[d] ?: 0) + 1
-            for (noiteReg in sessoesEm(r.time, sonosOrd)) {
+            val noitesOx = sessoesEm(r.time, sonosOrd).ifEmpty {
+                sonosOrd.filter { noiteReg ->
+                    !r.time.isBefore(noiteReg.startTime.minusSeconds(30 * 60)) && r.time.isBefore(noiteReg.endTime.plusSeconds(30 * 60))
+                }
+            }
+            for (noiteReg in noitesOx) {
                 val diaNoite = dia(noiteReg.endTime)
                 if (noiteSessao[diaNoite] !== noiteReg) continue
-                sonoOxFaixa.getOrPut(diaNoite) { Faixa(48) }.add(r.time, valor, noiteReg.startTime, noiteReg.endTime)
+                val ini = noiteReg.startTime.minusSeconds(30 * 60)
+                val fim = noiteReg.endTime.plusSeconds(30 * 60)
+                sonoOxFaixa.getOrPut(diaNoite) { Faixa(48) }.add(r.time, valor, ini, fim)
                 if (valor < 90) sonoOxBaixo[diaNoite] = (sonoOxBaixo[diaNoite] ?: 0) + 1
             }
         }
@@ -354,6 +394,7 @@ class SaudeConnect(private val context: Context) {
                 }
             }
         }
+        mandarParcial("Coração e oxigênio salvos.")
         cada(RestingHeartRateRecord::class, "repouso", { it.time }) { r ->
             val d = dia(r.time)
             if (fcN[d] == null) {
@@ -445,7 +486,7 @@ class SaudeConnect(private val context: Context) {
             val bat = sonoHrFaixa[d]?.lista()
             val oxi = sonoOxFaixa[d]?.lista()
             if (bat != null && bat.any { it > 0 }) serie.put("h", JSONArray(bat))
-            if (oxi != null && oxi.count { it > 0 } >= 5) {
+            if (oxi != null && oxi.any { it > 0 }) {
                 serie.put("o", JSONArray(oxi))
                 serie.put("low", (sonoOxBaixo[d] ?: 0) * 60)
             }
@@ -489,7 +530,12 @@ class SaudeConnect(private val context: Context) {
                 }
             }
             treinos.put(JSONArray().put(d).put(nome).put(min).put(Math.round(kcalSessao)).put("Conexão Saúde").put(o))
+            if (indice % 10 == 0) {
+                avisar("Salvando treinos…")
+                mandarParcial("Treinos salvos.")
+            }
         }
+        if (treinos.length() > 0) mandarParcial("Treinos salvos.")
         val minutosDia = mutableMapOf<String, Int>()
         for (i in 0 until treinos.length()) {
             val a = treinos.getJSONArray(i)
