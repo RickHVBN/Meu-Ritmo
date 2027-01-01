@@ -135,7 +135,7 @@ internal fun PaginaDeAjuste(
                 "corpo" -> PerfilCorporal(registros, mudarEstado)
                 "recup" -> Recuperacao(registros, mudarEstado)
                 "fav" -> Favorita(registros, mudarEstado)
-                "broto" -> AjustesDoBroto(registros, mudarEstado)
+                "broto" -> AjustesDoBroto(registros, mudarEstado, ir)
                 "privacidade" -> Privacidade(registros, mudarEstado)
                 "conexao" -> Conexao(registros, sistema, mudarEstado, lendoSaude, andamentoSaude)
                 "dados" -> if (dados != null) ImportarDados(dados, sistema, aoImportar) else Importar(sistema)
@@ -322,7 +322,7 @@ private fun Favorita(registros: Registros, mudarEstado: ((JSONObject) -> Unit) -
 }
 
 @Composable
-private fun AjustesDoBroto(registros: Registros, mudarEstado: ((JSONObject) -> Unit) -> Unit) {
+private fun AjustesDoBroto(registros: Registros, mudarEstado: ((JSONObject) -> Unit) -> Unit, ir: (String) -> Unit) {
     val cores = LocalCores.current
     val prefs = registros.prefs
     val humores = listOf("neutro" to "Neutro", "feliz" to "Feliz", "calmo" to "Calmo", "sono" to "Com sono", "alerta" to "Alerta", "coach" to "Treinador", "medita" to "Meditando")
@@ -381,15 +381,38 @@ private fun AjustesDoBroto(registros: Registros, mudarEstado: ((JSONObject) -> U
     Espaco(3.dp)
     Chave(t("Animações"), t("Movimento e reação ao toque"), prefs.brotoAtivo && prefs.brotoMarcado("anima"), RoundedCornerShape(28.dp), Simbolos.BROTO_ANIMA, prefs.brotoAtivo) { alterna("anima") }
     Secao(t("Banco que ele lê"))
-    val registrosLidos = listOf("steps", "min", "kcal", "km", "sleep", "hr", "fc", "load", "stress", "weight", "spo2", "energy").sumOf { registros.serie(it).size } +
-        registros.treinos.size + registros.diasComNoite.size
+    val fontes = listOf(
+        "steps" to "Passos", "min" to "Minutos ativos", "kcal" to "Calorias ativas", "km" to "Distância",
+        "sleep" to "Sono", "hr" to "Batimentos no sono", "fc" to "Frequência cardíaca", "load" to "Carga de cardio",
+        "stress" to "Estresse", "weight" to "Peso", "spo2" to "Oxigênio no sangue", "energy" to "Energia estimada"
+    ).filter { registros.serie(it.first).isNotEmpty() }
+    val registrosLidos = fontes.sumOf { registros.serie(it.first).size } + registros.treinos.size + registros.diasComNoite.size
+    val contexto = androidx.compose.ui.platform.LocalContext.current
+    val totalFalas = remember(contexto) {
+        runCatching {
+            org.json.JSONObject(contexto.assets.open("broto-banco.json").bufferedReader().use { it.readText() }).optJSONArray("interactions")?.length() ?: 1648
+        }.getOrDefault(1648)
+    }
     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Dado(t("Registros"), num(registrosLidos.toDouble()), cantoDeGrupo(0, 3, 28.dp, 4.dp))
-        Dado(t("Período"), if (registrosLidos == 0) t("Sem registros") else t("%s a %s", dataCompleta(registros.primeiroDia), dataCompleta(registros.ultimoDia)), cantoDeGrupo(1, 3, 28.dp, 4.dp))
-        Dado(t("Origem"), t("Neste aparelho"), cantoDeGrupo(2, 3, 28.dp, 4.dp))
+        Dado(t("Registros"), num(registrosLidos.toDouble()), cantoDeGrupo(0, 5, 28.dp, 4.dp))
+        Dado(t("Falas locais"), num(totalFalas.toDouble()), cantoDeGrupo(1, 5, 28.dp, 4.dp))
+        Dado(t("Período"), if (registrosLidos == 0) t("Sem registros") else t("%s a %s", dataCompleta(registros.primeiroDia), dataCompleta(registros.ultimoDia)), cantoDeGrupo(2, 5, 28.dp, 4.dp))
+        Dado(t("Origem"), t("Neste aparelho"), cantoDeGrupo(3, 5, 28.dp, 4.dp))
+        Dado(t("Base pessoal"), t("21 dias"), cantoDeGrupo(4, 5, 28.dp, 4.dp))
     }
     Espaco()
-    Aviso(t("A conversa com o Broto continua no ícone Meu Ritmo."))
+    val consulta = buildList {
+        fontes.forEach { add(t(it.second)) }
+        if (registros.treinos.isNotEmpty()) add(t("Treinos") + " · " + num(registros.treinos.size.toDouble()))
+        if (registros.diasComNoite.isNotEmpty()) add(t("Noites detalhadas") + " · " + num(registros.diasComNoite.size.toDouble()))
+    }
+    Texto(t("O que ele consulta"), Letra.botao, modifier = Modifier.padding(start = 4.dp, bottom = 8.dp))
+    Texto(if (consulta.isEmpty()) t("Sem registros") else consulta.joinToString(" · "), Letra.apoio, cores.suave)
+    Espaco()
+    Texto(t("Como ele funciona"), Letra.botao, modifier = Modifier.padding(start = 4.dp, bottom = 8.dp))
+    Paragrafo(t("Quando a pergunta tem número, a conta ganha. Um dado impossível é ignorado, e a mesma dica não se repete por 24 h."))
+    Espaco()
+    BotaoTonal(t("Conversar com o Broto"), Modifier.fillMaxWidth(), preenchido = true) { ir("broto") }
 }
 
 @Composable

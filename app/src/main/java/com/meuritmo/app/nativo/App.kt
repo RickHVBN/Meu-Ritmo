@@ -116,6 +116,7 @@ private fun Navegacao(
     var todoPeriodo by rememberSaveable { mutableStateOf(true) }
     var atividade by rememberSaveable { mutableStateOf("") }
     var barraVisivel by remember { mutableStateOf(true) }
+    val sessaoBroto = remember { SessaoBroto() }
     val sub = pilha.split('>').last()
 
     val mudarEstado: ((JSONObject) -> Unit) -> Unit = { mudar ->
@@ -224,7 +225,7 @@ private fun Navegacao(
                         ) {
                             item {
                                 Column(Modifier.fillMaxWidth().navigationBarsPadding()) {
-                                    if (sub.isNotEmpty()) SubTela(sub, registros, sistema, dia, { dia = it }, ::voltar, ::ir, mudarEstado, dados, lendoSaude, aviso, aoAtualizar)
+                                    if (sub.isNotEmpty()) SubTela(sub, registros, sistema, dia, { dia = it }, ::voltar, ::ir, mudarEstado, dados, lendoSaude, aviso, aoAtualizar, sessaoBroto, somarAgua)
                                     else TelaDaAba(
                                         aba, area, registros, sistema, dia, { dia = it }, treinosAbertos,
                                         { if (it) abrirTreinos() else treinosAbertos = false }, todoPeriodo, { todoPeriodo = it },
@@ -262,9 +263,12 @@ private fun Navegacao(
 private fun SubTela(
     sub: String, registros: Registros, sistema: Sistema, dia: String, mudarDia: (String) -> Unit,
     voltar: () -> Unit, ir: (String) -> Unit, mudarEstado: ((JSONObject) -> Unit) -> Unit,
-    dados: DadosNativos, lendoSaude: Boolean, andamento: String, aoAtualizar: () -> Unit
+    dados: DadosNativos, lendoSaude: Boolean, andamento: String, aoAtualizar: () -> Unit,
+    sessaoBroto: SessaoBroto, somarAgua: (Int) -> Unit
 ) {
     when {
+        sub == "broto" -> TelaBroto(registros, dados, sessaoBroto, voltar)
+        sub == "agua" -> TelaHidratacao(registros, voltar, somarAgua, mudarEstado)
         sub == "widgets" -> EditorDeWidgets(registros, mudarEstado, voltar)
         sub == "pessoais" -> TelaPessoais(registros, voltar, mudarEstado)
         sub == "conquistas" -> TelaConquistas(registros, voltar)
@@ -298,11 +302,11 @@ private fun TelaDaAba(
         area == "sono" -> TelaSono(registros, dia, mudarDia, ir, mudarEstado)
         area == "vitais" -> Vitais(registros, dia, mudarDia, ir)
         area == "mente" -> Mente(registros, dia, mudarDia, ir, mudarEstado)
-        area == "nutri" -> Nutricao(registros, dia, somarAgua)
+        area == "nutri" -> Nutricao(registros, dia, somarAgua, mudarEstado, ir)
         aba == "perfil" -> Perfil(registros, ir)
         aba == "cfg" -> Ajustes(ir)
         aba == "trend" -> TelaTendencias(registros)
         aba == "conq" -> TelaMetas(registros, dia, mudarDia) { ir("cfg/metas") }
-        else -> Resumo(registros, colunasDoInicio, ir, { ir("widgets") }) { sistema.abrirNoApp("broto") }
+        else -> Resumo(registros, colunasDoInicio, ir, { ir("widgets") }) { ir("broto") }
     }
 }
