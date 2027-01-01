@@ -267,17 +267,6 @@ private fun CartaoVital(
     }
 }
 
-@Composable
-internal fun Mente(registros: Registros, dia: String, mudarDia: (String) -> Unit, ir: (String) -> Unit, sistema: Sistema) {
-    Colunas {
-        Inteira {
-            Titulo(t("Consciência Plena"))
-            SeletorDia(dia, registros.diasNavegaveis, mudarDia)
-        }
-        CartaoDoEstresse(registros, dia) { ir("estresse") }
-        Aviso(t("Os registros de atenção plena continuam no ícone Meu Ritmo."))
-    }
-}
 
 @Composable
 internal fun Nutricao(registros: Registros, dia: String, agua: (Int) -> Unit) {

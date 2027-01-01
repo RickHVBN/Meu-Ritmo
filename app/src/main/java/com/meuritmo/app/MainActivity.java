@@ -175,7 +175,7 @@ public class MainActivity extends ComponentActivity {
         pedirPermissoes();
         pedirAlarmeExato();
         pedirTela(getIntent());
-        String url = "https://appassets.androidplatform.net/assets/www/index.html?v=1105036";
+        String url = "https://appassets.androidplatform.net/assets/www/index.html?v=1105037";
         if (savedInstanceState == null) url += "&abre=1";
         web.loadUrl(url);
     }
@@ -225,6 +225,7 @@ public class MainActivity extends ComponentActivity {
         super.onResume();
         acordarTela();
         Lembretes.sincronizar(this);
+        WidgetLeitura.atualizarTudo(this);
         receberDaNativa();
         avisarSaude("hcAtualizar");
         avisarSaude("notifSincronizar");

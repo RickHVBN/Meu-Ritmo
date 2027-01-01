@@ -64,7 +64,8 @@
         android:theme="@style/App"
         android:hardwareAccelerated="true"
         android:usesCleartextTraffic="false"
-        android:allowBackup="true">
+        android:allowBackup="true"
+        android:localeConfig="@xml/locales_config">
         <meta-data android:name="com.samsung.android.support.ongoing_activity" android:value="true"/>
         <meta-data android:name="SamsungBasicInteraction" android:value="SEP10"/>
         <activity
@@ -119,6 +120,141 @@
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/atividade_2"/>
             <meta-data android:name="samsung.appwidget.monotone.info" android:resource="@xml/atividade_2_oneui"/>
+        </receiver>
+
+        <receiver android:name=".PassosBloqueio" android:exported="true" android:label="@string/widget_nome_passos">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/passos_1"/>
+            <meta-data android:name="samsung.appwidget.monotone.info" android:resource="@xml/passos_1_oneui"/>
+        </receiver>
+        <receiver android:name=".SonoBloqueio" android:exported="true" android:label="@string/widget_nome_sono">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/sono_2"/>
+            <meta-data android:name="samsung.appwidget.monotone.info" android:resource="@xml/sono_2_oneui"/>
+        </receiver>
+        <receiver android:name=".CasaEnergia" android:exported="true" android:label="@string/widget_nome_energia">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/casa_energy"/>
+        </receiver>
+        <receiver android:name=".CasaSono" android:exported="true" android:label="@string/widget_nome_sono">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/casa_sono"/>
+        </receiver>
+        <receiver android:name=".CasaPai" android:exported="true" android:label="@string/widget_nome_pai">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/casa_pai"/>
+        </receiver>
+        <receiver android:name=".CasaAtiv" android:exported="true" android:label="@string/widget_atividade">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/casa_ativ"/>
+        </receiver>
+        <receiver android:name=".CasaFc" android:exported="true" android:label="@string/widget_nome_fc">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/casa_fc"/>
+        </receiver>
+        <receiver android:name=".CasaTreino" android:exported="true" android:label="@string/widget_nome_treino">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/casa_treino"/>
+        </receiver>
+        <receiver android:name=".CasaCarga" android:exported="true" android:label="@string/widget_nome_carga">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/casa_carga"/>
+        </receiver>
+        <receiver android:name=".CasaPeso" android:exported="true" android:label="@string/widget_nome_peso">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/casa_weight"/>
+        </receiver>
+        <receiver android:name=".CasaEstresse" android:exported="true" android:label="@string/widget_nome_estresse">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/casa_stress"/>
+        </receiver>
+        <receiver android:name=".CasaHr" android:exported="true" android:label="@string/widget_nome_hr">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/casa_hr"/>
+        </receiver>
+        <receiver android:name=".CasaSpo2" android:exported="true" android:label="@string/widget_nome_spo2">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/casa_spo2"/>
+        </receiver>
+        <receiver android:name=".CasaExame" android:exported="true" android:label="@string/widget_nome_exame">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/casa_exame"/>
+        </receiver>
+        <receiver android:name=".CasaPassos" android:exported="true" android:label="@string/widget_nome_passos">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/casa_passos"/>
+        </receiver>
+        <receiver android:name=".CasaAgua" android:exported="true" android:label="@string/widget_nome_agua">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/casa_agua"/>
+        </receiver>
+        <receiver android:name=".CasaKm" android:exported="true" android:label="@string/widget_nome_km">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/casa_km"/>
+        </receiver>
+        <receiver android:name=".CasaKcal" android:exported="true" android:label="@string/widget_nome_kcal">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/casa_kcal"/>
+        </receiver>
+        <receiver android:name=".CasaMin" android:exported="true" android:label="@string/widget_nome_min">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/casa_min"/>
+        </receiver>
+        <receiver android:name=".CasaRep" android:exported="true" android:label="@string/widget_nome_rep">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/casa_rep"/>
+        </receiver>
+        <receiver android:name=".CasaRegul" android:exported="true" android:label="@string/widget_nome_regul">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/casa_regul"/>
+        </receiver>
+        <receiver android:name=".CasaSeq" android:exported="true" android:label="@string/widget_nome_seq">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/casa_seq"/>
         </receiver>
         <receiver android:name=".CaixaBloqueio" android:exported="true">
             <intent-filter>

@@ -1,6 +1,9 @@
 package com.meuritmo.app.nativo
 
+import android.app.LocaleManager
 import android.content.Context
+import android.os.Build
+import android.os.LocaleList
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -13,11 +16,21 @@ internal object Idioma {
 
     fun iniciar(context: Context) {
         escolha = context.getSharedPreferences("nativo", Context.MODE_PRIVATE).getString("idioma", "sistema") ?: "sistema"
+        if (Build.VERSION.SDK_INT >= 33 && escolha != "sistema") definir(context, escolha)
     }
 
     fun definir(context: Context, valor: String) {
         escolha = valor
         context.getSharedPreferences("nativo", Context.MODE_PRIVATE).edit().putString("idioma", valor).apply()
+        if (Build.VERSION.SDK_INT >= 33) {
+            val gerente = context.getSystemService(LocaleManager::class.java) ?: return
+            gerente.applicationLocales = when (valor) {
+                "en" -> LocaleList.forLanguageTags("en")
+                "es" -> LocaleList.forLanguageTags("es")
+                "pt" -> LocaleList.forLanguageTags("pt-BR")
+                else -> LocaleList.getEmptyLocaleList()
+            }
+        }
     }
 
     fun codigo(): String {

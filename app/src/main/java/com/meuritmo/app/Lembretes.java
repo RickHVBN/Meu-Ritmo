@@ -31,18 +31,18 @@ public class Lembretes {
         return c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
     }
 
-    static void canais(Context c) {
+    public static void canais(Context c) {
         if (Build.VERSION.SDK_INT < 26) return;
         NotificationManager g = c.getSystemService(NotificationManager.class);
         if (g == null) return;
         g.deleteNotificationChannel("ritmo");
         NotificationChannel bebidas = g.getNotificationChannel("bebidas");
-        if (bebidas != null && bebidas.getImportance() < NotificationManager.IMPORTANCE_HIGH)
+        if (bebidas != null && bebidas.getImportance() < NotificationManager.IMPORTANCE_DEFAULT)
             g.deleteNotificationChannel("bebidas");
         SharedPreferences pref = prefs(c);
-        if (pref.getBoolean("bebidas", false) && g.getNotificationChannel("bebidas") == null) {
-            NotificationChannel canal = new NotificationChannel("bebidas", "Lembretes de bebidas", NotificationManager.IMPORTANCE_HIGH);
-            canal.setDescription("A água de hoje na Now Bar, com botões para registrar");
+        if (g.getNotificationChannel("bebidas") == null) {
+            NotificationChannel canal = new NotificationChannel("bebidas", c.getString(R.string.canal_bebidas), NotificationManager.IMPORTANCE_DEFAULT);
+            canal.setDescription(c.getString(R.string.canal_bebidas_desc));
             canal.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
             canal.setSound(null, null);
             canal.enableVibration(false);
@@ -67,7 +67,7 @@ public class Lembretes {
         }
     }
 
-    static void aplicar(Context c) {
+    public static void aplicar(Context c) {
         sincronizar(c);
         canais(c);
         SharedPreferences p = prefs(c);
@@ -228,7 +228,7 @@ public class Lembretes {
         if (Build.VERSION.SDK_INT < 26) return;
         NotificationManager g = c.getSystemService(NotificationManager.class);
         if (g == null) return;
-        for (String canal : new String[]{"bebidas", "atencao", "backup", "remedios", "consultas", "ciclo"}) {
+        for (String canal : new String[]{"atencao", "backup", "remedios", "consultas", "ciclo"}) {
             if (!p.getBoolean(canal, false) && g.getNotificationChannel(canal) != null)
                 g.deleteNotificationChannel(canal);
         }
@@ -473,6 +473,7 @@ public class Lembretes {
             ex.putParcelable("android.ongoingActivityNoti.chipIcon", gota);
             ex.putParcelable("android.ongoingActivityNoti.secondaryInfoIcon", gota);
         } catch (Exception ignored) {}
+        ex.putBoolean("android.requestPromotedOngoing", true);
         b.addExtras(ex);
         b.setVisibility(Notification.VISIBILITY_PUBLIC);
         b.setCategory(Notification.CATEGORY_PROGRESS);

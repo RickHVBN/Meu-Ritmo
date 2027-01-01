@@ -2,7 +2,7 @@
 
 O Meu Ritmo (`com.meuritmo.app`) é um app pessoal de saúde para Android. Ele mostra, neste celular, o ritmo do dia: passos, movimento, calorias, sono, coração, peso, altura, oxigênio, água e os lembretes que a própria pessoa configurou.
 
-A versão de partida deste repositório é 0.1.105.42 (versionCode 1105036). A versão nativa pode aparecer em português, inglês ou espanhol. A interface atual continua em `app/src/main/assets/www/index.html`. As primeiras telas nativas estão em `app/src/main/java/com/meuritmo/app/nativo/`.
+A versão de partida deste repositório é 0.1.105.43 (versionCode 1105037). A versão nativa pode aparecer em português, inglês ou espanhol. A interface atual continua em `app/src/main/assets/www/index.html`. As primeiras telas nativas estão em `app/src/main/java/com/meuritmo/app/nativo/`.
 
 ## O que ele faz
 
