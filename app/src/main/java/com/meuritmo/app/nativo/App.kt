@@ -229,7 +229,7 @@ private fun Navegacao(
                                     else TelaDaAba(
                                         aba, area, registros, sistema, dia, { dia = it }, treinosAbertos,
                                         { if (it) abrirTreinos() else treinosAbertos = false }, todoPeriodo, { todoPeriodo = it },
-                                        atividade, { atividade = it }, treinos.size, colunasDoInicio, ::ir, somarAgua, mudarEstado
+                                        atividade, { atividade = it }, treinos.size, colunasDoInicio, ::ir, somarAgua, mudarEstado, dados
                                     )
                                     if (aviso.isNotEmpty() && !lendoSaude && sub != "cfg/conexao") Texto(aviso, Letra.nota, cores.suave, Modifier.padding(start = 4.dp, top = 8.dp), linhas = 3)
                                 }
@@ -270,7 +270,7 @@ private fun SubTela(
         sub == "broto" -> TelaBroto(registros, dados, sessaoBroto, voltar)
         sub == "agua" -> TelaHidratacao(registros, voltar, somarAgua, mudarEstado)
         sub == "widgets" -> EditorDeWidgets(registros, mudarEstado, voltar)
-        sub == "pessoais" -> TelaPessoais(registros, voltar, mudarEstado)
+        sub == "pessoais" -> TelaPessoais(registros, dados, sistema, voltar, mudarEstado, aoAtualizar)
         sub == "conquistas" -> TelaConquistas(registros, voltar)
         sub == "saude" -> TelaSaude(registros, voltar, mudarEstado)
         sub == "exames" -> TelaExames(registros, voltar) { sistema.abrirNoApp("exam") }
@@ -294,7 +294,8 @@ private fun TelaDaAba(
     aba: String, area: String, registros: Registros, sistema: Sistema, dia: String, mudarDia: (String) -> Unit,
     treinosAbertos: Boolean, abrirTreinos: (Boolean) -> Unit, todoPeriodo: Boolean, mudarPeriodo: (Boolean) -> Unit,
     atividade: String, mudarAtividade: (String) -> Unit, quantosTreinos: Int, colunasDoInicio: Int,
-    ir: (String) -> Unit, somarAgua: (Int) -> Unit, mudarEstado: ((JSONObject) -> Unit) -> Unit
+    ir: (String) -> Unit, somarAgua: (Int) -> Unit, mudarEstado: ((JSONObject) -> Unit) -> Unit,
+    dados: DadosNativos
 ) {
     if (area.isNotEmpty() || aba == "home") Areas(area.ifEmpty { null }) { ir(it) }
     when {
@@ -303,7 +304,7 @@ private fun TelaDaAba(
         area == "vitais" -> Vitais(registros, dia, mudarDia, ir)
         area == "mente" -> Mente(registros, dia, mudarDia, ir, mudarEstado)
         area == "nutri" -> Nutricao(registros, dia, somarAgua, mudarEstado, ir)
-        aba == "perfil" -> Perfil(registros, ir)
+        aba == "perfil" -> Perfil(registros, dados, ir)
         aba == "cfg" -> Ajustes(ir)
         aba == "trend" -> TelaTendencias(registros)
         aba == "conq" -> TelaMetas(registros, dia, mudarDia) { ir("cfg/metas") }

@@ -1,6 +1,9 @@
 package com.meuritmo.app.nativo
 
-import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -84,12 +87,6 @@ private fun unidadeDe(chave: String, unidade: String) = when (chave) {
 private val plural = Regex("^(passos|minutos|batimentos|calorias|treinos)")
 private val feminino = Regex("^(distância|duração|frequência|carga|energia|variabilidade|regularidade|temperatura|pressão)")
 
-private fun junta(a: List<String>) = when (a.size) {
-    0 -> ""
-    1 -> a[0]
-    else -> a.dropLast(1).joinToString(", ") + " " + t("e") + " " + a.last()
-}
-
 /** O artigo só existe em português; nos outros idiomas vai o nome. */
 private fun comArtigo(nome: String): String {
     if (Idioma.codigo() != "pt") return t(nome).lowercase()
@@ -98,17 +95,26 @@ private fun comArtigo(nome: String): String {
     return artigo + x
 }
 
-private fun lista(nomes: List<String>) =
-    if (nomes.size > 2) t("%s, %s e outros pontos", comArtigo(nomes[0]), comArtigo(nomes[1])) else junta(nomes.map(::comArtigo))
-
-private fun varios(nomes: List<String>) = nomes.size > 1 || plural.containsMatchIn(nomes[0].lowercase())
-
 private fun maiuscula(s: String) = s.replaceFirstChar { it.uppercase() }
 
-private fun melhorou(nomes: List<String>, fim: String) =
-    maiuscula(lista(nomes)) + " " + t(if (varios(nomes)) "melhoraram" else "melhorou") + fim
+private fun percentual(texto: String) = texto.filter { it.isDigit() || it == '-' || it == ',' || it == '.' }.replace(',', '.').toDoubleOrNull() ?: 0.0
 
-private fun pede(nomes: List<String>) = lista(nomes) + " " + t(if (varios(nomes)) "pedem" else "pede")
+private fun media(v: Double?, item: Tendencia) = "${numFixo(converte(item.chave, v), item.casas)} ${unidadeDe(item.chave, item.unidade)}".trim()
+
+private fun mediaSemana(item: Comparacao) = "${numFixo(converte(item.chave, item.x), item.casas)} ${unidadeDe(item.chave, item.unidade)}".trim()
+
+private fun mediaAntes(item: Comparacao) = "${numFixo(converte(item.chave, item.y), item.casas)} ${unidadeDe(item.chave, item.unidade)}".trim()
+
+private fun mudou(texto: String): String {
+    val resto = texto.drop(1).trim()
+    return when {
+        texto.startsWith("▲") -> t("alta de %s", resto)
+        texto.startsWith("▼") -> t("queda de %s", resto)
+        else -> texto
+    }
+}
+
+private fun verbo(nome: String) = t(if (Idioma.codigo() == "pt" && plural.containsMatchIn(nome.lowercase())) "foram" else "foi")
 
 private class Slide(val rotulo: String, val fala: String, val treino: Boolean, val conteudo: @Composable () -> Unit)
 
@@ -252,13 +258,19 @@ private val rotuloDoPadrao = mapOf("Sono na noite seguinte" to "Sono", "Coraçã
 private fun BrotoDasTendencias(registros: Registros, todas: List<Tendencia>, periodo: Int) {
     val mel = todas.filter { it.grupo == "mel" }.map { it.nome }
     val pio = todas.filter { it.grupo == "pio" }.map { it.nome }
-    val epoca = t(if (periodo == 365) "último ano" else if (periodo == 90) "últimos três meses" else "último mês")
-    val abertura = t(if (periodo == 90) "Seus %s foram de evolução!" else "Seu %s foi de evolução!", epoca)
+    val quando = t(if (periodo == 365) "No último ano" else if (periodo == 90) "Nos últimos 90 dias" else "Nos últimos 30 dias")
+    val melhor = todas.filter { it.grupo == "mel" }.maxByOrNull { kotlin.math.abs(percentual(it.texto)) }
+    val pior = todas.filter { it.grupo == "pio" }.maxByOrNull { kotlin.math.abs(percentual(it.texto)) }
+    val outraMelhor = todas.filter { it.grupo == "mel" && it.chave != melhor?.chave }.maxByOrNull { kotlin.math.abs(percentual(it.texto)) }
     val falaDoPeriodo = when {
-        mel.isNotEmpty() && pio.isNotEmpty() -> melhorou(mel, ". " + t("Mandou bem!")) + "|" + t("Só %s um pouco mais de atenção.", pede(pio))
-        mel.isNotEmpty() -> abertura + "|" + melhorou(mel, ". " + t("Continue assim."))
-        pio.isNotEmpty() -> t("Dei uma olhada no seu %s.", t(if (periodo == 365) "último ano" else if (periodo == 90) "trimestre" else "último mês")) + "|" + maiuscula(t("%s um pouco mais de atenção.", pede(pio)))
-        else -> t(if (periodo == 90) "Seus %s foram bem parecidos com o período anterior." else "Seu %s foi bem parecido com o período anterior.", epoca) + "|" + t("Manter a constância também conta.")
+        melhor != null && pior != null -> t("%s, %s e %s.", quando, if (mel.size == 1) t("1 medida melhorou") else t("%d medidas melhoraram", mel.size), if (pio.size == 1) t("1 pede atenção") else t("%d pedem atenção", pio.size)) + "|" +
+            t("%s %s de %s para %s, %s. %s %s de %s para %s, %s.", maiuscula(comArtigo(melhor.nome)), verbo(melhor.nome), media(melhor.y, melhor), media(melhor.x, melhor), mudou(melhor.texto), maiuscula(comArtigo(pior.nome)), verbo(pior.nome), media(pior.y, pior), media(pior.x, pior), mudou(pior.texto))
+        melhor != null && outraMelhor != null -> t("%s, %s.", quando, if (mel.size == 1) t("1 medida melhorou") else t("%d medidas melhoraram", mel.size)) + "|" +
+            t("%s %s de %s para %s, %s. %s %s de %s para %s, %s.", maiuscula(comArtigo(melhor.nome)), verbo(melhor.nome), media(melhor.y, melhor), media(melhor.x, melhor), mudou(melhor.texto), maiuscula(comArtigo(outraMelhor.nome)), verbo(outraMelhor.nome), media(outraMelhor.y, outraMelhor), media(outraMelhor.x, outraMelhor), mudou(outraMelhor.texto))
+        melhor != null -> t("%s, %s %s de %s para %s, %s.", quando, comArtigo(melhor.nome), verbo(melhor.nome), media(melhor.y, melhor), media(melhor.x, melhor), mudou(melhor.texto)) + "|" + t("Continue assim.")
+        pior != null -> t("%s, %s.", quando, if (pio.size == 1) t("1 medida pede atenção") else t("%d medidas pedem atenção", pio.size)) + "|" +
+            t("%s %s de %s para %s, %s.", maiuscula(comArtigo(pior.nome)), verbo(pior.nome), media(pior.y, pior), media(pior.x, pior), mudou(pior.texto))
+        else -> t("%s, as medidas ficaram parecidas com o período anterior.", quando) + "|" + t("Manter a constância também conta.")
     }
     val slides = mutableListOf(
         Slide("Período", falaDoPeriodo, false) {
@@ -277,10 +289,12 @@ private fun BrotoDasTendencias(registros: Registros, todas: List<Tendencia>, per
         val com = itens.filter { it.x != null && it.y != null }
         val melS = com.filter { it.sentido > 0 }.map { it.nome }
         val pioS = com.filter { it.sentido < 0 }.map { it.nome }
+        val melhorS = com.filter { it.sentido > 0 }.maxByOrNull { kotlin.math.abs(percentual(it.texto)) }
+        val piorS = com.filter { it.sentido < 0 }.maxByOrNull { kotlin.math.abs(percentual(it.texto)) }
         val falaS = when {
-            melS.isNotEmpty() && pioS.isNotEmpty() -> t("Nesta semana, %s.", lista(melS) + " " + t(if (varios(melS)) "melhoraram" else "melhorou")) + "|" + t("Já %s um pouco de atenção.", pede(pioS))
-            melS.isNotEmpty() -> t("Que semana boa!") + "|" + melhorou(melS, ".")
-            pioS.isNotEmpty() -> t("Essa semana foi um pouco diferente.") + "|" + maiuscula(t("%s um pouco de atenção.", pede(pioS)))
+            melhorS != null && piorS != null -> t("Nesta semana, %s %s de %s para %s, %s.", comArtigo(melhorS.nome), verbo(melhorS.nome), mediaAntes(melhorS), mediaSemana(melhorS), mudou(melhorS.texto)) + "|" + t("%s %s de %s para %s, %s.", maiuscula(comArtigo(piorS.nome)), verbo(piorS.nome), mediaAntes(piorS), mediaSemana(piorS), mudou(piorS.texto))
+            melhorS != null -> t("Nesta semana, %s %s de %s para %s, %s.", comArtigo(melhorS.nome), verbo(melhorS.nome), mediaAntes(melhorS), mediaSemana(melhorS), mudou(melhorS.texto)) + "|" + t("%d medidas melhoraram nesta comparação.", com.count { it.sentido > 0 })
+            piorS != null -> t("Nesta semana, %s %s de %s para %s, %s.", comArtigo(piorS.nome), verbo(piorS.nome), mediaAntes(piorS), mediaSemana(piorS), mudou(piorS.texto)) + "|" + t("%d medidas pedem atenção nesta comparação.", com.count { it.sentido < 0 })
             else -> t("Sua semana ficou parecida com a anterior.") + "|" + t("Seguimos no ritmo.")
         }
         slides.add(
@@ -297,7 +311,7 @@ private fun BrotoDasTendencias(registros: Registros, todas: List<Tendencia>, per
         )
         padroes.forEach { q ->
             val un = { v: Double -> "${numFixo(v, q.casas)} ${t(q.unidade)}".trim() }
-            val fala = t("Nos dias com treino, sua média de %s fica em %s.", t(q.nome).lowercase(), un(q.medias[0])) + "|" + t("Nos dias sem treino, ela fica em %s.", un(q.medias[1]))
+            val fala = t("Nos dias com treino, %s ficou em %s, com %d dias.", t(q.nome).lowercase(), un(q.medias[0]), q.dias[0]) + "|" + t("Nos dias sem treino, ficou em %s, com %d dias.", un(q.medias[1]), q.dias[1])
             slides.add(
                 Slide(rotuloDoPadrao[q.nome] ?: q.nome, fala, true) {
                     Texto(t(q.nome), Letra(12f, 16f, 700), Color.White, Modifier.padding(start = 8.dp, top = 10.dp))
@@ -318,28 +332,30 @@ private fun BrotoDasTendencias(registros: Registros, todas: List<Tendencia>, per
             t("Últimos %s até %s, comparados ao período anterior", if (periodo == 365) t("12 meses") else t("%d dias", periodo), dataCompleta(registros.ultimoDia)),
             Letra.apoio, Color.White.copy(alpha = 0.9f), Modifier.padding(bottom = 8.dp)
         )
-        Column(Modifier.animateContentSize(LocalFisica.current.padrao())) {
+        Column {
             Row(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(999.dp)).background(Color(0x24FFFFFF)).clickable { aberto = !aberto }
                     .semantics { stateDescription = if (aberto) "aberto" else "fechado" }.padding(start = 18.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Texto(t("Ver mais"), Letra.botao, Color.White, Modifier.weight(1f))
+                Texto(t(if (aberto) "Ver menos" else "Ver mais"), Letra.botao, Color.White, Modifier.weight(1f))
                 Box(Modifier.size(24.dp).background(Color.White, CircleShape), contentAlignment = Alignment.Center) { Texto(slides.size.toString(), Letra(12f, 16f, 700), Color(0xFF1D1B20)) }
                 Simbolo(Simbolos.KEYBOARD_ARROW_DOWN, Color.White, 24.dp)
             }
-            if (aberto) {
-                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    slides.forEachIndexed { k, s ->
-                        val on = k == i
-                        Box(
-                            Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(999.dp)).background(if (on) Color.White else Color(0x24FFFFFF))
-                                .clickable { escolhido = k }.semantics { stateDescription = if (on) "✓" else "" }.padding(horizontal = 16.dp),
-                            contentAlignment = Alignment.Center
-                        ) { Texto(t(s.rotulo), Letra.botao, if (on) Color(0xFF1D1B20) else Color.White) }
+            AnimatedVisibility(aberto, enter = expandVertically(tween(220)), exit = shrinkVertically(tween(180))) {
+                Column {
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        slides.forEachIndexed { k, s ->
+                            val on = k == i
+                            Box(
+                                Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(999.dp)).background(if (on) Color.White else Color(0x24FFFFFF))
+                                    .clickable { escolhido = k }.semantics { stateDescription = if (on) "✓" else "" }.padding(horizontal = 16.dp),
+                                contentAlignment = Alignment.Center
+                            ) { Texto(t(s.rotulo), Letra.botao, if (on) Color(0xFF1D1B20) else Color.White) }
+                        }
                     }
+                    slide.conteudo()
                 }
-                slide.conteudo()
             }
         }
     }

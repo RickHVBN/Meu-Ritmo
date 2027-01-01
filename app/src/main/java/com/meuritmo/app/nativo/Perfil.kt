@@ -7,7 +7,9 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -32,6 +34,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -51,16 +57,33 @@ internal fun Registros.perfilDoEstado(mudar: (JSONObject) -> Unit): (JSONObject)
 }
 
 @Composable
-private fun Avatar(registros: Registros, forma: FormaM3) {
+private fun Avatar(registros: Registros, forma: FormaM3, foto: ByteArray?, aoTocar: (() -> Unit)? = null) {
     val cores = LocalCores.current
     val nome = registros.campo("nome")
-    SeloDeForma(forma, cores.primario, 136.dp) {
-        Texto(nome.take(1).uppercase().ifEmpty { "?" }, Letra(57f, 64f, 800), cores.sobrePrimario)
+    val imagem = remember(foto) { foto?.let { android.graphics.BitmapFactory.decodeByteArray(it, 0, it.size) } }
+    val rotulo = t(if (foto == null) "Adicionar foto" else "Trocar foto")
+    Box(
+        Modifier.size(136.dp).then(
+            if (aoTocar != null) Modifier.clickable(onClick = aoTocar).semantics { contentDescription = rotulo } else Modifier
+        )
+    ) {
+        if (imagem != null) Image(
+            imagem.asImageBitmap(), contentDescription = t("Foto do perfil"),
+            modifier = Modifier.fillMaxSize().clip(formaComoRecorte(forma)), contentScale = ContentScale.Crop
+        ) else {
+            Forma(forma, cores.primario, Modifier.fillMaxSize())
+            Texto(nome.take(1).uppercase().ifEmpty { "?" }, Letra(57f, 64f, 800), cores.sobrePrimario, Modifier.align(Alignment.Center))
+        }
+        if (aoTocar != null) Box(
+            Modifier.align(Alignment.BottomEnd).size(44.dp).clip(RoundedCornerShape(16.dp))
+                .background(cores.primario).border(4.dp, cores.recipiente, RoundedCornerShape(16.dp)),
+            contentAlignment = Alignment.Center
+        ) { Simbolo(Simbolos.FOTO, cores.sobrePrimario, 22.dp) }
     }
 }
 
 @Composable
-private fun TopoDoPerfil(registros: Registros, editar: (() -> Unit)?) {
+private fun TopoDoPerfil(registros: Registros, editar: (() -> Unit)?, foto: ByteArray? = null, aoFoto: (() -> Unit)? = null) {
     val cores = LocalCores.current
     val nome = registros.campo("nome")
     Column(
@@ -68,7 +91,7 @@ private fun TopoDoPerfil(registros: Registros, editar: (() -> Unit)?) {
             .padding(start = 16.dp, end = 16.dp, top = 28.dp, bottom = 20.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Avatar(registros, FormaM3.Cookie9)
+        Avatar(registros, FormaM3.Cookie9, foto, aoFoto)
         Texto(nome.ifBlank { "–" }, Letra(32f, 37f, 850), modifier = Modifier.padding(top = 14.dp), alinhar = TextAlign.Center)
         registros.idade()?.let { Texto(t("%d anos", it), Letra(14f, 20f, 400)) }
         if (editar != null) BotaoTonal(t("Editar"), Modifier.padding(top = 12.dp), simbolo = Simbolos.EDIT, preenchido = true, onClick = editar)
@@ -76,8 +99,9 @@ private fun TopoDoPerfil(registros: Registros, editar: (() -> Unit)?) {
 }
 
 @Composable
-internal fun Perfil(registros: Registros, ir: (String) -> Unit) {
+internal fun Perfil(registros: Registros, dados: DadosNativos, ir: (String) -> Unit) {
     val cores = LocalCores.current
+    val foto = dados.foto()
     val medalhas = remember(registros) { registros.calc.medalhas() }
     val feitas = medalhas.sumOf { m -> m.alvos.count { m.valor >= it } }
     val total = medalhas.sumOf { it.alvos.size }
@@ -86,7 +110,7 @@ internal fun Perfil(registros: Registros, ir: (String) -> Unit) {
     Colunas {
         Inteira { Titulo(t("Perfil pessoal"), Simbolos.PESSOA) }
         Bloco {
-            TopoDoPerfil(registros) { ir("pessoais") }
+            TopoDoPerfil(registros, { ir("pessoais") }, foto)
             Espaco(8.dp)
             val peso = registros.ultimos("weight", registros.ultimoDia, 1).lastOrNull()
             val imc = peso?.let { registros.imc(it.second) }
@@ -146,16 +170,35 @@ private fun Dado(nome: String, valor: String, unidade: String, apoio: String, fo
 }
 
 @Composable
-internal fun TelaPessoais(registros: Registros, voltar: () -> Unit, mudarEstado: ((JSONObject) -> Unit) -> Unit) {
+internal fun TelaPessoais(registros: Registros, dados: DadosNativos, sistema: Sistema, voltar: () -> Unit, mudarEstado: ((JSONObject) -> Unit) -> Unit, aoAtualizar: () -> Unit) {
     val cores = LocalCores.current
     val contexto = LocalContext.current
+    var foto by remember { mutableStateOf(dados.foto()) }
     fun gravar(chave: String, valor: Any) = mudarEstado(registros.perfilDoEstado { it.put(chave, valor) })
+    fun escolherFoto() = sistema.escolherArquivo(arrayOf("image/*")) { uri, _ ->
+        if (uri == null) return@escolherArquivo
+        val bytes = fotoQuadrada(contexto, uri)
+        if (bytes == null) {
+            Toast.makeText(contexto, t("Não consegui abrir essa imagem."), Toast.LENGTH_SHORT).show()
+            return@escolherArquivo
+        }
+        dados.gravarFoto(bytes)
+        foto = bytes
+        aoAtualizar()
+    }
     Colunas {
         Inteira {
             Voltar(voltar = voltar)
             Titulo(t("Dados pessoais"))
         }
-        Bloco { TopoDoPerfil(registros, null) }
+        Bloco {
+            TopoDoPerfil(registros, null, foto, ::escolherFoto)
+            if (foto != null) Texto(t("Remover foto"), Letra.botao, cores.primario, Modifier.clickable {
+                dados.apagarFoto()
+                foto = null
+                aoAtualizar()
+            }.padding(12.dp), alinhar = TextAlign.Center)
+        }
         Bloco {
             Secao(t("Identificação"))
             Cartao {
@@ -274,6 +317,38 @@ private fun valorDaMedalha(m: Medalhas, v: Double): String =
     num(kotlin.math.floor(if (m.unidade == "km") Unidades.km(v)!! else v))
 
 private fun unidadeDaMedalha(m: Medalhas) = if (m.unidade == "km") Unidades.uKm else t(m.unidade)
+
+private fun fotoQuadrada(contexto: Context, uri: Uri): ByteArray? = try { fotoQuadradaOuNulo(contexto, uri) } catch (_: Exception) { null }
+
+private fun fotoQuadradaOuNulo(contexto: Context, uri: Uri): ByteArray? {
+    val resolver = contexto.contentResolver
+    val limites = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    resolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, limites) }
+    var amostra = 1
+    val menor = minOf(limites.outWidth, limites.outHeight)
+    while (menor > 0 && menor / amostra > 768) amostra *= 2
+    val bruto = resolver.openInputStream(uri)?.use {
+        android.graphics.BitmapFactory.decodeStream(it, null, android.graphics.BitmapFactory.Options().apply { inSampleSize = amostra })
+    } ?: return null
+    val graus = resolver.openInputStream(uri)?.use { fluxo ->
+        when (android.media.ExifInterface(fluxo).getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION, android.media.ExifInterface.ORIENTATION_NORMAL)) {
+            android.media.ExifInterface.ORIENTATION_ROTATE_90 -> 90f
+            android.media.ExifInterface.ORIENTATION_ROTATE_180 -> 180f
+            android.media.ExifInterface.ORIENTATION_ROTATE_270 -> 270f
+            else -> 0f
+        }
+    } ?: 0f
+    val orientado = if (graus == 0f) bruto else android.graphics.Bitmap.createBitmap(
+        bruto, 0, 0, bruto.width, bruto.height, android.graphics.Matrix().apply { postRotate(graus) }, true
+    )
+    val lado = minOf(orientado.width, orientado.height)
+    if (lado <= 0) return null
+    val corte = android.graphics.Bitmap.createBitmap(orientado, (orientado.width - lado) / 2, (orientado.height - lado) / 2, lado, lado)
+    val saida = android.graphics.Bitmap.createScaledBitmap(corte, 384, 384, true)
+    val bytes = java.io.ByteArrayOutputStream()
+    if (!saida.compress(android.graphics.Bitmap.CompressFormat.JPEG, 85, bytes)) return null
+    return bytes.toByteArray()
+}
 
 private val habitos = listOf(
     Triple("alcool", "Consumo de álcool", listOf("Nenhum", "Ocasional", "Frequente")),
