@@ -111,7 +111,7 @@ internal fun Ajustes(abrir: (String) -> Unit) {
     }
 }
 
-private fun tituloDe(id: String) = gruposDeAjustes.flatMap { it.second }.firstOrNull { it.id == id }?.titulo ?: "Ajustes"
+private fun tituloDe(id: String) = if (id == "politicas") "Política e licença" else gruposDeAjustes.flatMap { it.second }.firstOrNull { it.id == id }?.titulo ?: "Ajustes"
 
 @Composable
 internal fun PaginaDeAjuste(
@@ -143,7 +143,8 @@ internal fun PaginaDeAjuste(
                 "armaz" -> Armazenamento(registros, sistema)
                 "lembretes" -> Notificacoes(registros, sistema, mudarEstado)
                 "unid" -> UnidadesDeMedida(registros, mudarEstado)
-                "versao" -> Sobre(sistema)
+                "versao" -> Sobre(sistema) { ir("cfg/politicas") }
+                "politicas" -> PoliticaELicenca()
                 else -> ir("cfg")
             }
         }
@@ -786,22 +787,3 @@ private fun UnidadesDeMedida(registros: Registros, mudarEstado: ((JSONObject) ->
     Paragrafo(t("Os campos em que você digita valores continuam em km, kg e kcal."))
 }
 
-@Composable
-private fun Sobre(sistema: Sistema) {
-    val cores = LocalCores.current
-    Cartao(cor = cores.recipiente) {
-        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(Modifier.size(72.dp).background(cores.primario, CircleShape), contentAlignment = Alignment.Center) {
-                Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
-                    listOf(16, 28, 40, 40, 28, 16).forEach { Box(Modifier.size(6.dp, it.dp).background(cores.sobrePrimario, RoundedCornerShape(999.dp))) }
-                }
-            }
-            Texto("Meu Ritmo", Letra(28f, 36f, 800, 110f, 100f), modifier = Modifier.padding(top = 8.dp))
-            Texto(t("Versão %s", sistema.version()), Letra.botao)
-        }
-    }
-    Espaco()
-    Aviso(t("Software livre sob a licença GPL-3.0. Os registros ficam neste aparelho."))
-    Espaco()
-    BotaoTonal(t("Novidades, política e licença"), Modifier.fillMaxWidth().heightIn(min = 48.dp), simbolo = Simbolos.OPEN_IN_NEW) { sistema.abrirNoApp("versao") }
-}
