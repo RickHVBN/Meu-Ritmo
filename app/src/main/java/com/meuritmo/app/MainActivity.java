@@ -153,7 +153,7 @@ public class MainActivity extends ComponentActivity {
         Lembretes.aplicar(this);
         pedirPermissoes();
         pedirAlarmeExato();
-        String url = "https://appassets.androidplatform.net/assets/www/index.html?v=1105026";
+        String url = "https://appassets.androidplatform.net/assets/www/index.html?v=1105027";
         if (savedInstanceState == null) url += "&abre=1";
         web.loadUrl(url);
     }
@@ -339,7 +339,7 @@ public class MainActivity extends ComponentActivity {
             new Thread(() -> {
                 String json;
                 try { json = saude.lerBloqueante(); }
-                catch (Exception e) { json = "{\"erro\":\"Não consegui ler a Conexão Saúde.\"}"; }
+                catch (Throwable e) { json = "{\"erro\":\"Não consegui ler a Conexão Saúde.\"}"; }
                 String chamada = "window.hcReceber&&window.hcReceber(" + JSONObject.quote(json) + ")";
                 if (web != null) web.post(() -> web.evaluateJavascript(chamada, null));
             }).start();

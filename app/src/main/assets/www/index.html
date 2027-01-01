@@ -5973,7 +5973,7 @@ html body #v .seg:has([data-t="ativ"]) button:active{scale:.95}
 <script id="sobre-m3-js">
 (()=>{const v=document.getElementById('v');if(!v)return;
 const e=t=>String(t??'').replace(/&/g,'&').replace(/</g,'<').replace(/>/g,'>').replace(/"/g,'"');
-const u={"versao": "0.1.105.32", "mudancas": ["Beta estável pública.", "Lembretes passam a chegar no horário marcado, inclusive com minutos.", "Desligar uma categoria no app ou no Android desliga a mesma categoria no outro.", "Ao voltar dos recentes, a tela não fica roxa.", "A troca de telas ganhou um esmaecimento.", "A água volta a ficar na notificação ao vivo durante o horário dos lembretes. Escolher um horário não trava a tela. A leitura da Conexão Saúde atualiza os dados sem reiniciar o app. Oxigênio e batimentos entram nos gráficos que a tela de sono já tem. A abertura não pula com o toque e continua em movimento enquanto o app carrega. O treino mostra distância, calorias, passos e batimentos quando a Conexão Saúde entrega esses registros. A Conexão Saúde passa a pedir todos os tipos da lista, inclusive os que ainda não têm tela, e o acesso adicional inclui dados anteriores, leitura em segundo plano e trajeto do exercício."]};
+const u={"versao": "0.1.105.33", "mudancas": ["Beta estável pública.", "Lembretes passam a chegar no horário marcado, inclusive com minutos.", "Desligar uma categoria no app ou no Android desliga a mesma categoria no outro.", "Ao voltar dos recentes, a tela não fica roxa.", "A troca de telas ganhou um esmaecimento.", "A água volta a ficar na notificação ao vivo durante o horário dos lembretes. Escolher um horário não trava a tela. A leitura da Conexão Saúde atualiza os dados sem reiniciar o app. Oxigênio e batimentos entram nos gráficos que a tela de sono já tem. A abertura não pula com o toque e continua em movimento enquanto o app carrega. O treino mostra distância, calorias, passos e batimentos quando a Conexão Saúde entrega esses registros. A Conexão Saúde passa a pedir todos os tipos da lista, inclusive os que ainda não têm tela, e o acesso adicional inclui dados anteriores, leitura em segundo plano e trajeto do exercício."]};
 const tela=()=>{const barras=[[100,178,94],[154,134,206],[208,154,232],[262,154,232],[316,134,206],[370,178,94]].map(([x,y,alt])=>`<rect x="${x}" y="${y}" width="42" height="${alt}" rx="21"/>`).join('');
 return `<div class="abt-hero"><div class="abt-ic"><svg viewBox="100 134 312 252" aria-hidden="true">${barras}</svg></div><b>Meu Ritmo</b><span class="abt-v">Versão ${e(u.versao)}</span></div><h2 class="abt-h">Novidades desta versão</h2><div class="abt-l">${u.mudancas.map(x=>`<div>${e(x)}</div>`).join('')}</div><p class="abt-nota" data-sm="1">As alterações ficam salvas neste aparelho.</p>`};
 function monta(){const h=v.querySelector(':scope>h1'),nome=h&&h.textContent.includes('Sobre o app')&&'Sobre o app';
@@ -7101,6 +7101,8 @@ window.telaHc=function(id){
 };
 const nomes={ 'hc-sinais':'Sinais lidos','hc-corpo':'Medidas lidas','hc-mov':'Movimento lido','hc-nutri':'Nutrição lida','hc-mente':'Mindfulness','hc-ciclo':'Ciclo'};
 Object.assign(W,nomes);
+try{const salvos=JSON.parse(localStorage.getItem('widgets'));if(Array.isArray(salvos))lay=salvos.filter(i=>W[i[0]])}catch(e){}
+try{if(!localStorage.getItem('w105')){for(const id of Object.keys(nomes))if(!lay.some(x=>x[0]==id))lay.push([id,'s']);localStorage.setItem('widgets',JSON.stringify(lay));localStorage.setItem('w105','1')}}catch(e){}
 const antesBody=body;
 body=function(id,wide){
  if(!nomes[id])return antesBody(id,wide);
