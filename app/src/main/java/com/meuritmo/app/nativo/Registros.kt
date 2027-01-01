@@ -6,23 +6,47 @@ import java.text.NumberFormat
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.temporal.TemporalAdjusters
-import java.util.Locale
+import java.util.TreeMap
 
 /** Consultas de leitura sobre os arquivos já gravados, no formato que a tela desenha. */
-internal class Registros(val imp: JSONObject, val extra: JSONObject, val estado: JSONObject) {
+internal class Registros(
+    val imp: JSONObject,
+    val extra: JSONObject,
+    val estado: JSONObject,
+    val exames: JSONArray = JSONArray()
+) {
     val perfil: JSONObject = estado.optJSONObject("perfil") ?: JSONObject()
+    val prefs = Preferencias(estado)
+    val calc by lazy { Calculos(this) }
 
-    fun valor(chave: String, dia: String): Double? =
-        imp.optJSONObject(chave)?.optDouble(dia, Double.NaN)?.takeIf { !it.isNaN() }
+    private val apagados: List<String> = estado.optJSONArray("del")?.let { l -> (0 until l.length()).map { l.optString(it) } }.orEmpty()
+    fun apagado(dia: String) = apagados.any { dia.startsWith(it) }
+
+    private val series = HashMap<String, TreeMap<String, Double>>()
+
+    /** Dias de uma medida, em ordem. "energy" e "rest" são calculados como no HTML. */
+    fun serie(chave: String): TreeMap<String, Double> = series.getOrPut(chave) {
+        val mapa = TreeMap<String, Double>()
+        when (chave) {
+            "energy" -> calc.energia.forEach { (d, v) -> mapa[d] = v.toDouble() }
+            "rest" -> calc.referencia.forEach { (d, v) -> mapa[d] = v.first.toDouble() }
+            else -> imp.optJSONObject(chave)?.let { grupo ->
+                grupo.keys().forEach { d ->
+                    val v = grupo.optDouble(d, Double.NaN)
+                    if (!v.isNaN() && !apagado(d)) mapa[d] = v
+                }
+            }
+        }
+        mapa
+    }
+
+    fun valor(chave: String, dia: String): Double? = serie(chave)[dia]
 
     fun semana(chave: String, dia: String): List<Double?> = seteDias(dia).map { valor(chave, it) }
 
     /** Os últimos registros da medida até o dia, do mais antigo ao mais novo. */
-    fun ultimos(chave: String, dia: String, quantos: Int): List<Pair<String, Double>> {
-        val grupo = imp.optJSONObject(chave) ?: return emptyList()
-        return grupo.keys().asSequence().filter { it <= dia }.sorted().toList().takeLast(quantos)
-            .mapNotNull { d -> valor(chave, d)?.let { d to it } }
-    }
+    fun ultimos(chave: String, dia: String, quantos: Int): List<Pair<String, Double>> =
+        serie(chave).headMap(dia, true).entries.toList().takeLast(quantos).map { it.key to it.value }
 
     fun meta(nome: String): Double {
         val padrao = when (nome) {
@@ -44,53 +68,114 @@ internal class Registros(val imp: JSONObject, val extra: JSONObject, val estado:
         return dias.keys().asSequence().filter { dias.optInt(it) > 0 }.sortedDescending().toList()
     }
 
-    fun altura(): Double? = perfil.optString("altura").replace(',', '.').toDoubleOrNull()?.takeIf { it > 0 }
+    fun campo(nome: String): String = if (perfil.isNull(nome)) "" else perfil.optString(nome)
+
+    fun altura(): Double? = campo("altura").replace(',', '.').toDoubleOrNull()?.takeIf { it > 0 }
 
     fun imc(kg: Double): Double? = altura()?.let { kg / (it / 100) / (it / 100) }
 
+    fun feminino() = campo("sexo").startsWith("f", ignoreCase = true)
+
     fun idade(em: LocalDate = LocalDate.now()): Int? {
-        val nascimento = data(perfil.optString("nasc")) ?: return null
+        val nascimento = data(campo("nasc")) ?: return null
         val anos = em.year - nascimento.year
-        return if (em.dayOfYear < nascimento.withYear(em.year).dayOfYear) anos - 1 else anos
+        return if (em.monthValue < nascimento.monthValue || (em.monthValue == nascimento.monthValue && em.dayOfMonth < nascimento.dayOfMonth)) anos - 1 else anos
     }
 
-    /** Fases da noite: letra a, r, l ou d seguida dos minutos. */
-    fun noite(dia: String): Noite? {
-        val bruto = imp.optJSONObject("night")?.optJSONArray(dia) ?: return null
-        if (bruto.length() < 2) return null
-        val fases = Regex("([a-z])(\\d+)").findAll(bruto.optString(2)).map { it.groupValues[1][0] to it.groupValues[2].toInt() }.toList()
-        return Noite(bruto.optInt(0), bruto.optInt(1), fases)
+    /** Nome usado nas saudações: apelido quando ativado, ou o primeiro nome. */
+    fun nomeDeTratamento(): String {
+        if (prefs.escondeNome) return ""
+        val apelido = campo("apelido").trim()
+        return if (perfil.optBoolean("usaApelido") && apelido.isNotEmpty()) apelido else campo("nome")
     }
 
-    fun coracaoDoDia(dia: String): CoracaoDia? {
-        val bruto = extra.optJSONObject("hrday")?.optJSONArray(dia) ?: return null
-        val amostras = bruto.optString(2).split(',').map { it.trim().toDoubleOrNull()?.takeIf { v -> v > 0 } }
-        if (amostras.none { it != null }) return null
-        return CoracaoDia(bruto.optDouble(0), bruto.optDouble(1), amostras)
+    private fun arrayDe(grupo: String, dia: String): JSONArray? =
+        if (apagado(dia)) null else imp.optJSONObject(grupo)?.optJSONArray(dia)
+
+    private val noites = HashMap<String, Noite?>()
+
+    /** Fases da noite: letra a, r, l, d ou x seguida dos minutos. */
+    fun noite(dia: String): Noite? = noites.getOrPut(dia) {
+        val bruto = arrayDe("night", dia)
+        if (bruto == null || bruto.length() < 2) null
+        else Noite(
+            bruto.optInt(0), bruto.optInt(1),
+            Regex("([a-z])(\\d+)").findAll(bruto.optString(2)).map { it.groupValues[1][0] to it.groupValues[2].toInt() }.toList()
+        )
     }
 
-    /** Do mais novo para o mais antigo. */
+    val diasComNoite: List<String> by lazy {
+        imp.optJSONObject("night")?.keys()?.asSequence()?.filter { !apagado(it) }?.sorted()?.toList().orEmpty()
+    }
+
+    /** Séries da noite: "h" batimentos, "o" oxigênio e "low" segundos abaixo de 90%. */
+    fun serieDaNoite(dia: String): JSONObject? = if (apagado(dia)) null else imp.optJSONObject("sn")?.optJSONObject(dia)
+
+    fun leituras(grupo: JSONObject?, chave: String): List<Int> {
+        val lista = grupo?.optJSONArray(chave) ?: return emptyList()
+        return (0 until lista.length()).map { lista.optInt(it) }
+    }
+
+    private val coracoes = HashMap<String, CoracaoDia?>()
+
+    fun coracaoDoDia(dia: String): CoracaoDia? = coracoes.getOrPut(dia) {
+        val bruto = if (apagado(dia)) null else extra.optJSONObject("hrday")?.optJSONArray(dia)
+        val amostras = bruto?.optString(2)?.split(',')?.map { it.trim().toDoubleOrNull()?.takeIf { v -> v > 0 } }
+        if (bruto == null || amostras == null || amostras.none { it != null }) null
+        else CoracaoDia(bruto.optDouble(0), bruto.optDouble(1), amostras)
+    }
+
+    /** Do mais novo para o mais antigo, já com as regras da tela Treinos do HTML. */
     val treinos: List<JSONArray> by lazy {
         val todos = extra.optJSONArray("w") ?: JSONArray()
-        (0 until todos.length()).mapNotNull { todos.optJSONArray(it) }.sortedByDescending { DadosNativos.chaveTreino(it) }
+        val gravados = (0 until todos.length()).mapNotNull { todos.optJSONArray(it) }.filter { !apagado(it.optString(0)) }
+        montarTreinos(gravados, estado.optJSONObject("treinoCfg") ?: JSONObject(), extra.optJSONArray("base"))
+            .sortedByDescending { DadosNativos.chaveTreino(it) }
     }
 
-    /** Dias seguidos com a meta de passos: a sequência atual e a maior. */
-    fun sequencia(ate: String): Pair<Int, Int> {
-        val grupo = imp.optJSONObject("steps") ?: return 0 to 0
-        val alvo = meta("steps")
+    fun treinosDoDia(dia: String) = treinos.filter { it.optString(0) == dia }
+
+    fun cochilos(dia: String): List<Pair<Int, Int>> {
+        if (apagado(dia)) return emptyList()
+        val lista = estado.optJSONObject("cochilos")?.optJSONArray(dia) ?: return emptyList()
+        return (0 until lista.length()).mapNotNull { lista.optJSONArray(it) }.map { it.optInt(0) to it.optInt(1) }
+    }
+
+    /** Primeiro e último dia com algum registro, como o MIN e o MAX do HTML. */
+    private val medidas = listOf("spo2", "energy", "steps", "sleep", "hr", "fc", "weight", "stress", "kcal", "km", "min", "load")
+    val primeiroDia: String by lazy { medidas.mapNotNull { serie(it).keys.firstOrNull() }.minOrNull() ?: LocalDate.now().toString() }
+    val ultimoDia: String by lazy { medidas.mapNotNull { serie(it).keys.lastOrNull() }.maxOrNull() ?: LocalDate.now().toString() }
+
+    /** Dias que o seletor de data percorre. */
+    val diasNavegaveis: List<String> by lazy {
+        val fim = data(ultimoDia) ?: LocalDate.now()
+        var d = data(primeiroDia) ?: fim
+        buildList {
+            while (!d.isAfter(fim)) {
+                add(d.toString())
+                d = d.plusDays(1)
+            }
+        }
+    }
+
+    /** Dias seguidos: a sequência que chega ao último dia e a maior. */
+    fun sequencia(dias: Collection<String>, fim: String = ultimoDia): Pair<Int, Int> {
         var maior = 0
         var atual = 0
         var anterior: LocalDate? = null
-        grupo.keys().asSequence().filter { it <= ate && (valor("steps", it) ?: 0.0) >= alvo }.sorted().forEach { dia ->
+        dias.forEach { dia ->
             val d = data(dia) ?: return@forEach
             atual = if (anterior?.plusDays(1) == d) atual + 1 else 1
             anterior = d
             maior = maxOf(maior, atual)
         }
-        val fim = data(ate)
-        val emCurso = anterior != null && fim != null && !anterior!!.isBefore(fim.minusDays(1))
+        val limite = data(fim)
+        val emCurso = anterior != null && limite != null && !anterior!!.isBefore(limite.minusDays(1))
         return (if (emCurso) atual else 0) to maior
+    }
+
+    fun sequenciaDePassos(ate: String) = meta("steps").let { alvo ->
+        sequencia(serie("steps").headMap(ate, true).filterValues { it >= alvo }.keys, ate)
     }
 }
 
@@ -110,6 +195,8 @@ internal fun semanaDeDomingo(dia: String): List<String> {
     return (0..6).map { inicio.plusDays(it.toLong()).toString() }
 }
 
+internal fun diaMenos(dia: String, n: Int): String = (data(dia) ?: LocalDate.now()).minusDays(n.toLong()).toString()
+
 internal fun letraDoDia(dia: String): String = data(dia)?.let {
     val letras = when (Idioma.codigo()) {
         "en" -> "MTWTFSS"
@@ -123,6 +210,15 @@ internal fun num(valor: Double?, casas: Int = 0): String {
     if (valor == null || valor.isNaN() || valor.isInfinite()) return "–"
     val formato = NumberFormat.getNumberInstance(Idioma.locale())
     formato.maximumFractionDigits = casas
+    return formato.format(valor)
+}
+
+/** Com casas fixas, como o toLocaleString do HTML com o mínimo igual ao máximo. */
+internal fun numFixo(valor: Double?, casas: Int): String {
+    if (valor == null || valor.isNaN() || valor.isInfinite()) return "–"
+    val formato = NumberFormat.getNumberInstance(Idioma.locale())
+    formato.maximumFractionDigits = casas
+    formato.minimumFractionDigits = casas
     return formato.format(valor)
 }
 

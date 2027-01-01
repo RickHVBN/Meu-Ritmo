@@ -178,6 +178,39 @@ public class Lembretes {
         if (mudou) e.apply();
     }
 
+    public static void salvarDoApp(Context c, String json) {
+        try {
+            org.json.JSONObject o = new org.json.JSONObject(json == null ? "{}" : json);
+            SharedPreferences.Editor e = prefs(c).edit();
+            for (String k : new String[]{"bebidas", "atencao", "backup", "ciclo", "remedios", "consultas"})
+                if (o.has(k)) e.putBoolean(k, o.optBoolean(k));
+            for (String k : new String[]{"inicio", "fim", "horaAtencao"})
+                if (o.has(k)) e.putInt(k, o.optInt(k));
+            if (o.has("horarios")) {
+                Object horarios = o.opt("horarios");
+                e.putString("horarios", horarios == null ? "{}" : horarios.toString());
+            }
+            e.apply();
+            aplicar(c);
+        } catch (Exception ignored) {}
+    }
+
+    public static String estadoDoApp(Context c) {
+        return estado(c);
+    }
+
+    public static int aguaDeHojeDoApp(Context c) {
+        return deHoje(prefs(c));
+    }
+
+    /** A água somada na versão nativa, para a Now Bar e para a outra versão. */
+    public static void aguaDoApp(Context c, String dia, int ml, int meta) {
+        SharedPreferences p = prefs(c);
+        p.edit().putString("aguaDia", dia).putInt("aguaMl", Math.max(0, ml)).putInt("aguaMeta", Math.max(100, meta))
+                .putInt("aguaRev", p.getInt("aguaRev", 0) + 1).apply();
+        aguaAoVivo(c);
+    }
+
     static String estado(Context c) {
         sincronizar(c);
         SharedPreferences p = prefs(c);

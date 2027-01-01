@@ -36,14 +36,17 @@ internal object Idioma {
     }
 }
 
-internal fun t(portugues: String): String {
+private fun modelo(portugues: String): String {
     val codigo = Idioma.codigo()
     if (codigo == "pt") return portugues
-    val par = FRASES[portugues] ?: return portugues
+    val par = FRASES[portugues] ?: FRASES_NOVAS[portugues] ?: return portugues
     return if (codigo == "en") par.first else par.second
 }
 
-internal fun t(portugues: String, vararg valores: Any): String = t(portugues).format(Idioma.locale(), *valores)
+/** Sem valores para preencher, o %% do modelo vira um % só. */
+internal fun t(portugues: String): String = modelo(portugues).replace("%%", "%")
+
+internal fun t(portugues: String, vararg valores: Any): String = modelo(portugues).format(Idioma.locale(), *valores)
 
 /** Traduz o andamento que a leitura da Conexão Saúde ainda manda em português. */
 internal fun traduzirAndamento(texto: String): String {

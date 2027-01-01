@@ -1,8 +1,10 @@
-# Meu Ritmo 0.1.105.41
+# Meu Ritmo 0.1.105.42
 
 O APK desta versão ainda não foi gerado.  
 Pacote: `com.meuritmo.app`  
-Código de versão: `1105035`
+Código de versão: `1105036`
+
+O Claude completou a versão nativa: Broto no resumo, com o mesmo desenho, sono mais completo, metas, tendências, perfil e a maior parte dos ajustes. A barra ganhou transparência com desfoque. O celular deitado e o tablet ganharam layout próprio. Onde a regra de Material Design 3 Expressive e o HTML discordam, o nativo segue a regra.
 
 A versão nativa ganhou inglês e espanhol. Em Ajustes dá para seguir o celular ou escolher português, inglês ou espanhol. A versão em HTML continua em português. O ícone Meu Ritmo continua abrindo a versão atual.
 
@@ -41,6 +43,7 @@ O Broto é o mascote. O desenho dele não muda sem pedido. Ele consulta o que j�
 
 ## Novidades até esta versão
 
+- **0.1.105.42.** O Claude completou as telas nativas que faltavam.
 - **0.1.105.41.** A versão nativa ganhou inglês e espanhol.
 - **0.1.105.40.** O Claude aproximou as telas nativas do desenho do HTML.
 - **0.1.105.39.** As telas nativas voltam ao desenho do Meu Ritmo.

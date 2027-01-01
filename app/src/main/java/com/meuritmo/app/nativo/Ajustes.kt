@@ -1,0 +1,685 @@
+package com.meuritmo.app.nativo
+
+import android.app.TimePickerDialog
+import android.text.format.Formatter
+import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import com.meuritmo.app.BuildConfig
+import org.json.JSONArray
+import org.json.JSONObject
+import kotlin.math.roundToInt
+
+/** O que os Ajustes precisam pedir ao Android. */
+internal interface Sistema {
+    fun lerSaude()
+    fun gerirSaude()
+    fun estadoDaSaude(resposta: (JSONObject) -> Unit)
+    fun abrirNoApp(tela: String)
+    fun lembretes(): JSONObject
+    fun salvarLembretes(ajustes: JSONObject)
+    fun categoriasDeNotificacao()
+    fun notificacoesAoVivo()
+    fun baixarBackup()
+    fun restaurarBackup()
+    fun mudarIdioma(codigo: String)
+    fun tamanhoDosArquivos(): Long
+    fun version(): String = BuildConfig.VERSION_NAME
+}
+
+private data class Pagina(val id: String, val icone: String, val titulo: String, val descricao: String)
+
+private val gruposDeAjustes = listOf(
+    "Aparência" to listOf(
+        Pagina("aparencia", Simbolos.PALETTE, "Temas", "Modo claro/escuro e tamanho do texto"),
+        Pagina("personalizacao", Simbolos.TUNE, "Personalização", "Tela, barra e preferências visuais"),
+        Pagina("animacoes", Simbolos.ANIMATION, "Animações", "Movimento, velocidade e prévia"),
+        Pagina("idioma", Simbolos.TRANSLATE, "Idioma", "Seguir o celular, Português, English ou Español")
+    ),
+    "Saúde e metas" to listOf(
+        Pagina("metas", Simbolos.TARGET, "Metas diárias", "Passos, sono, minutos e calorias"),
+        Pagina("saude", Simbolos.FAVORITE, "Informações de saúde", "Tipo sanguíneo, alergias, hábitos e contato"),
+        Pagina("corpo", Simbolos.ACCESSIBILITY_NEW, "Perfil corporal", "Coração e metabolismo"),
+        Pagina("recup", Simbolos.SONO, "Recuperação", "Horário da noite e alertas de batimentos"),
+        Pagina("fav", Simbolos.STAR, "Atividade favorita", "Filtro que abre primeiro em Treinos")
+    ),
+    "Início e Broto" to listOf(
+        Pagina("broto", Simbolos.SENTIMENT_SATISFIED, "Broto", "Ativar, sugestões e o que ele lê"),
+        Pagina("privacidade", Simbolos.LOCK, "Privacidade", "O que aparece no Início")
+    ),
+    "Seus dados" to listOf(
+        Pagina("conexao", Simbolos.MONITOR_HEART, "Conexão Saúde", "Ler passos, sono, coração e peso"),
+        Pagina("dados", Simbolos.DOWNLOAD, "Importar dados", "Samsung Health, Xiaomi e OpenVitals"),
+        Pagina("backup", Simbolos.CLOUD_UPLOAD, "Backup do app", "Salvar e restaurar"),
+        Pagina("armaz", Simbolos.DATABASE, "Armazenamento e dados", "Espaço usado, registros e apagar dados")
+    ),
+    "Geral" to listOf(
+        Pagina("lembretes", Simbolos.NOTIFICATIONS, "Notificações", "Lembretes e categorias do Android"),
+        Pagina("unid", Simbolos.STRAIGHTEN, "Unidades de medida", "Distância, peso e energia"),
+        Pagina("versao", Simbolos.INFO, "Sobre o app", "Versão e novidades")
+    )
+)
+
+@Composable
+internal fun Ajustes(abrir: (String) -> Unit) {
+    val cores = LocalCores.current
+    val tons = listOf(cores.tingido(cores.bom, 0.3f), cores.tingido(cores.atencao, 0.3f), cores.tingido(cores.terciario, 0.3f), cores.circuloConexao, cores.tingido(cores.bom, 0.3f))
+    Colunas {
+        Inteira { Titulo(t("Ajustes")) }
+        gruposDeAjustes.forEachIndexed { g, (grupo, paginas) ->
+            Bloco {
+                Secao(t(grupo))
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    paginas.forEachIndexed { i, p ->
+                        ItemLista(p.icone, tons[g], t(p.titulo), t(p.descricao), cantoDeGrupo(i, paginas.size, 20.dp, 4.dp)) {
+                            abrir(if (p.id == "saude") "saude" else "cfg/${p.id}")
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun tituloDe(id: String) = gruposDeAjustes.flatMap { it.second }.firstOrNull { it.id == id }?.titulo ?: "Ajustes"
+
+@Composable
+internal fun PaginaDeAjuste(
+    id: String, registros: Registros, sistema: Sistema, voltar: () -> Unit,
+    mudarEstado: ((JSONObject) -> Unit) -> Unit, ir: (String) -> Unit
+) {
+    Colunas(colunas = 1) {
+        Inteira {
+            Voltar(voltar = voltar)
+            Titulo(t(tituloDe(id)))
+        }
+        Bloco {
+            when (id) {
+                "aparencia" -> Temas(registros, mudarEstado, sistema)
+                "personalizacao" -> Personalizacao(registros, mudarEstado)
+                "animacoes" -> Animacoes(registros, mudarEstado)
+                "idioma" -> Opcoes(listOf("sistema" to t("Seguir o celular"), "pt" to t("Português"), "en" to "English", "es" to "Español"), Idioma.escolha) { sistema.mudarIdioma(it) }
+                "metas" -> Metas(registros, mudarEstado)
+                "corpo" -> PerfilCorporal(registros, mudarEstado)
+                "recup" -> Recuperacao(registros, mudarEstado)
+                "fav" -> Favorita(registros, mudarEstado)
+                "broto" -> AjustesDoBroto(registros, mudarEstado)
+                "privacidade" -> Privacidade(registros, mudarEstado)
+                "conexao" -> Conexao(registros, sistema, mudarEstado)
+                "dados" -> Importar(sistema)
+                "backup" -> Backup(sistema)
+                "armaz" -> Armazenamento(registros, sistema)
+                "lembretes" -> Notificacoes(registros, sistema, mudarEstado)
+                "unid" -> UnidadesDeMedida(registros, mudarEstado)
+                "versao" -> Sobre(sistema)
+                else -> ir("cfg")
+            }
+        }
+    }
+}
+
+private fun JSONObject.grupo(nome: String) = optJSONObject(nome) ?: JSONObject()
+
+private fun mudarGrupo(mudarEstado: ((JSONObject) -> Unit) -> Unit, grupo: String, chave: String, valor: Any) = mudarEstado { e ->
+    val g = e.grupo(grupo)
+    g.put(chave, valor)
+    e.put(grupo, g)
+}
+
+@Composable
+private fun Temas(registros: Registros, mudarEstado: ((JSONObject) -> Unit) -> Unit, sistema: Sistema) {
+    val prefs = registros.prefs
+    Secao(t("Tema"))
+    Opcoes(listOf("auto" to t("Automático (do aparelho)"), "claro" to t("Claro"), "escuro" to t("Escuro")), prefs.tema) {
+        mudarGrupo(mudarEstado, "visual", "tema", it)
+    }
+    Secao(t("Tamanho do texto"))
+    Opcoes(listOf("90" to t("Menor"), "100" to t("Normal"), "115" to t("Maior")), prefs.fonte.toString()) { v -> mudarEstado { it.put("fonte", v.toInt()) } }
+    Espaco()
+    Aviso(t("Paleta de cores, estilo e contraste continuam no ícone Meu Ritmo."))
+    Espaco()
+    BotaoTonal(t("Abrir no Meu Ritmo"), Modifier.fillMaxWidth(), simbolo = Simbolos.OPEN_IN_NEW) { sistema.abrirNoApp("aparencia") }
+}
+
+@Composable
+private fun Personalizacao(registros: Registros, mudarEstado: ((JSONObject) -> Unit) -> Unit) {
+    val prefs = registros.prefs
+    Secao(t("Tamanho da tela"))
+    Opcoes(listOf("1.0" to t("Normal"), "1.1" to t("Grande"), "1.2" to t("Muito grande")), "%.1f".format(java.util.Locale.US, prefs.tamanhoTela)) {
+        mudarGrupo(mudarEstado, "visual", "texto", it.toDouble())
+    }
+    Secao(t("Barra de navegação"))
+    Opcoes(listOf("icones" to t("Só ícones"), "ambos" to t("Nome na aba ativa"), "nomes" to t("Só nomes")), prefs.barra) { v -> mudarEstado { it.put("barra", v) } }
+    Secao(t("Ao rolar a tela"))
+    Opcoes(listOf("0" to t("Manter a barra visível"), "1" to t("Esconder ao descer, mostrar ao subir")), if (prefs.escondeBarra) "1" else "0") { v ->
+        mudarEstado { it.put("navEsconde", v.toInt()) }
+    }
+}
+
+@Composable
+private fun Animacoes(registros: Registros, mudarEstado: ((JSONObject) -> Unit) -> Unit) {
+    val cores = LocalCores.current
+    val prefs = registros.prefs
+    val fisica = LocalFisica.current
+    Secao(t("Prévia"))
+    var repetir by remember { mutableIntStateOf(0) }
+    val p = remember { Animatable(1f) }
+    LaunchedEffect(repetir, fisica) {
+        p.snapTo(0f)
+        p.animateTo(1f, fisica.padrao())
+    }
+    Cartao(abrir = { repetir++ }) {
+        Box(Modifier.fillMaxWidth().height(96.dp).background(cores.alto, RoundedCornerShape(20.dp)), contentAlignment = Alignment.CenterEnd) {
+            Forma(FormaM3.Cookie9, cores.primario, Modifier.offset(x = (-240 * (1 - p.value)).dp - 12.dp).size(56.dp))
+        }
+        Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Texto(
+                t(if (!fisica.ligada) "Sem movimento" else if (prefs.fisicaTipo == "pad") "Firme e rápida" else if (prefs.fisicaTipo == "meu") "Do seu jeito" else "Com quique"),
+                Letra.cartao, modifier = Modifier.weight(1f)
+            )
+            BotaoTonal(t("Repetir"), preenchido = true) { repetir++ }
+        }
+    }
+    Secao(t("Quando animar"))
+    Opcoes(listOf("auto" to t("Automático"), "on" to t("Ativadas"), "off" to t("Desativadas")), prefs.animacoes) { v -> mudarEstado { it.put("anim", v) } }
+    Secao(t("Tipo de movimento"))
+    Opcoes(
+        listOf("exp" to t("Expressiva"), "pad" to t("Padrão"), "meu" to t("Minha")), prefs.fisicaTipo,
+        mapOf("exp" to t("Com quique, do Material 3"), "pad" to t("Firme e rápida"), "meu" to t("Você ajusta"))
+    ) { mudarGrupo(mudarEstado, "fisica", "esq", it) }
+    if (prefs.fisicaTipo == "meu") Cartao {
+        listOf(Triple("Quique", "z", 2 - prefs.fisicaZ), Triple("Velocidade", "k", prefs.fisicaK)).forEach { (nome, chave, valor) ->
+            var v by remember(valor) { mutableStateOf(valor) }
+            Texto(t(nome), Letra.botao)
+            Slider(
+                v, { v = it }, valueRange = if (chave == "z") 0.5f..1.5f else 0.4f..2f,
+                onValueChangeFinished = { mudarGrupo(mudarEstado, "fisica", chave, if (chave == "z") 2.0 - v else v.toDouble()) },
+                colors = SliderDefaults.colors(thumbColor = cores.primario, activeTrackColor = cores.primario, inactiveTrackColor = cores.recipiente)
+            )
+        }
+    }
+}
+
+@Composable
+private fun Metas(registros: Registros, mudarEstado: ((JSONObject) -> Unit) -> Unit) {
+    val cores = LocalCores.current
+    val minimos = mapOf("sleep" to 4.0, "steps" to 1000.0, "min" to 10.0, "kcal" to 100.0)
+    val icones = mapOf("steps" to Simbolos.FOOTPRINT, "sleep" to Simbolos.SONO, "min" to Simbolos.TIMER, "kcal" to Simbolos.LOCAL_FIRE_DEPARTMENT)
+    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        metasDiarias.forEachIndexed { i, m ->
+            val v = registros.meta(m.chave)
+            Column(Modifier.fillMaxWidth().clip(cantoDeGrupo(i, metasDiarias.size, 20.dp, 4.dp)).background(cores.cartao).padding(16.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Box(Modifier.size(48.dp).background(cores.primario, RoundedCornerShape(16.dp)), contentAlignment = Alignment.Center) {
+                        Simbolo(icones.getValue(m.chave), cores.sobrePrimario, 24.dp)
+                    }
+                    Texto(t("%s por dia", t(m.nome)), Letra.botao)
+                }
+                val unidade = if (m.chave == "kcal") "kcal" else t(m.unidade)
+                fun gravar(novo: Double) = mudarGrupo(mudarEstado, "goal", m.chave, if (m.casas == 0) novo.roundToInt() else novo)
+                Passo("${numFixo(v, m.casas)} $unidade", t(m.nome), { gravar(maxOf(minimos.getValue(m.chave), v - m.passo)) }, { gravar(v + m.passo) })
+            }
+        }
+    }
+    Paragrafo(t("As alterações ficam salvas neste aparelho."))
+}
+
+@Composable
+private fun PerfilCorporal(registros: Registros, mudarEstado: ((JSONObject) -> Unit) -> Unit) {
+    val cores = LocalCores.current
+    val peso = registros.serie("weight").lastEntry()?.value
+    val altura = registros.altura()
+    val idade = registros.idade()
+    val sexo = registros.campo("sexo")
+    val basal = if (peso != null && altura != null && idade != null && sexo.isNotEmpty())
+        (10 * peso + 6.25 * altura - 5 * idade + if (registros.feminino()) -161 else 5).roundToInt() else null
+    Cartao(cor = cores.recipiente) {
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            SeloDeForma(FormaM3.Cookie9, cores.primario, 72.dp) { Simbolo(Simbolos.LOCAL_FIRE_DEPARTMENT, cores.sobrePrimario, 32.dp) }
+            Texto("${basal?.let { num(Unidades.kcal(it.toDouble())) } ?: "–"} ${Unidades.uKcal}", Letra.numero(36f), modifier = Modifier.padding(top = 8.dp))
+            Texto(t("Taxa metabólica basal"), Letra.cartao)
+            Texto(t("Estimativa de Mifflin-St Jeor com peso, altura, idade e sexo do Perfil."), Letra.apoio, cores.suave, alinhar = TextAlign.Center)
+        }
+    }
+    Secao(t("Frequência cardíaca"))
+    val repouso = registros.calc.referencia.lastEntry()?.value?.first
+    Cartao {
+        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Campo(t("Em repouso (bpm)"), registros.campo("fcrep"), "", repouso?.toString() ?: t("automática"), KeyboardType.Number) { v ->
+                if (v.isEmpty() || v.toIntOrNull() in 30..120) mudarEstado(registros.perfilDoEstado { it.put("fcrep", v) })
+            }
+            Campo(t("Máxima (bpm)"), registros.campo("fcmax"), "", idade?.let { (208 - 0.7 * it).roundToInt().toString() } ?: t("automática"), KeyboardType.Number) { v ->
+                if (v.isEmpty() || v.toIntOrNull() in 120..230) mudarEstado(registros.perfilDoEstado { it.put("fcmax", v) })
+            }
+        }
+    }
+    Paragrafo(t("Vazio usa o valor automático."))
+}
+
+@Composable
+private fun Recuperacao(registros: Registros, mudarEstado: ((JSONObject) -> Unit) -> Unit) {
+    val cores = LocalCores.current
+    val prefs = registros.prefs
+    data class Ajuste(val chave: String, val titulo: String, val descricao: String, val valor: Int, val min: Int, val max: Int, val passo: Int)
+    val ajustes = listOf(
+        Ajuste("ini", "A noite começa às", "O sono iniciado a partir desta hora conta como noite.", prefs.noiteInicio, 12, 23, 1),
+        Ajuste("fim", "A noite termina às", "O sono iniciado depois desta hora, até a noite começar, conta como cochilo.", prefs.noiteFim, 1, 11, 1),
+        Ajuste("alta", "Alerta de batimentos altos", "Aviso quando a frequência em repouso passar deste valor.", prefs.alertaAlto, 80, 160, 5),
+        Ajuste("baixa", "Alerta de batimentos baixos", "Aviso quando a frequência em repouso ficar abaixo deste valor.", prefs.alertaBaixo, 30, 70, 5)
+    )
+    ajustes.forEachIndexed { i, a ->
+        if (i == 0) Secao(t("Janela da noite"))
+        if (i == 2) Secao(t("Alertas em repouso"))
+        Column(Modifier.padding(bottom = 3.dp).fillMaxWidth().clip(cantoDeGrupo(i % 2, 2, 20.dp, 4.dp)).background(cores.cartao).padding(16.dp)) {
+            Texto(t(a.titulo), Letra.botao)
+            Texto(t(a.descricao), Letra.nota, cores.suave)
+            val texto = if (a.chave == "ini" || a.chave == "fim") "%02d:00".format(a.valor) else "${a.valor} bpm"
+            fun gravar(v: Int) = mudarGrupo(mudarEstado, "recup", a.chave, v.coerceIn(a.min, a.max))
+            Passo(texto, t(a.titulo), { gravar(a.valor - a.passo) }, { gravar(a.valor + a.passo) })
+        }
+    }
+}
+
+@Composable
+private fun Favorita(registros: Registros, mudarEstado: ((JSONObject) -> Unit) -> Unit) {
+    val nomes = registros.treinos.map { it.optString(1) }.distinct().sorted()
+    Opcoes(
+        listOf("Todas" to t("Todas as atividades"), "__recente" to t("A mais recente")) + nomes.map { it to it },
+        registros.prefs.favorita
+    ) { v -> mudarEstado { it.put("fav", v) } }
+}
+
+@Composable
+private fun AjustesDoBroto(registros: Registros, mudarEstado: ((JSONObject) -> Unit) -> Unit) {
+    val cores = LocalCores.current
+    val prefs = registros.prefs
+    val humores = listOf("neutro" to "Neutro", "feliz" to "Feliz", "calmo" to "Calmo", "sono" to "Com sono", "alerta" to "Alerta", "coach" to "Treinador", "medita" to "Meditando")
+    var humor by remember { mutableIntStateOf(0) }
+    val anima = LocalBrotoAnima.current
+    LaunchedEffect(anima) {
+        while (anima) {
+            kotlinx.coroutines.delay(2400)
+            humor = (humor + 1) % humores.size
+        }
+    }
+    fun alterna(chave: String) = mudarGrupo(mudarEstado, "brotoCfg", chave, !prefs.brotoMarcado(chave))
+    Cartao(cor = cores.recipiente, forma = RoundedCornerShape(32.dp, 32.dp, 16.dp, 32.dp)) {
+        Row(Modifier.padding(bottom = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Broto(humores[humor].first, 104.dp)
+                Texto(t(humores[humor].second), Letra(12f, 16f, 700), modifier = Modifier.padding(top = 6.dp))
+            }
+            Column {
+                Texto(t("Agente local"), Letra(24f, 32f, 800, 125f, 100f))
+                Texto(t("Roda neste aparelho"), Letra.apoio, cores.suave)
+            }
+        }
+        Chave(t("Ativar o Broto"), t("Liga ou desliga o mascote no app todo"), prefs.brotoAtivo, RoundedCornerShape(999.dp)) { alterna("ativo") }
+    }
+    val itens = listOf(
+        Triple("dia", Simbolos.BROTO_DIA, "Cartão do dia" to "O Broto conta seu dia; desligado, fica o resumo simples"),
+        Triple("sono", Simbolos.BROTO_SONO, "Sugestões no sono" to "Cartão com dicas na tela de Sono"),
+        Triple("tend", Simbolos.BROTO_TEND, "Tendências" to "Explica melhora e piora na tela de Tendências"),
+        Triple("rec", Simbolos.BROTO_REC, "Recordes" to "Comenta os recordes na tela de Metas"),
+        Triple("sem", Simbolos.BROTO_SEM, "Semana e padrões" to "Entram no Broto do topo de Tendências")
+    )
+    val ligados = itens.count { prefs.brotoAtivo && prefs.brotoMarcado(it.first) }
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Secao(t("Onde ele aparece"), Modifier.weight(1f))
+        Texto(t("%d de 5 ligados", ligados), Letra.nota, cores.suave)
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        itens.forEachIndexed { i, (chave, icone, textos) ->
+            Chave(t(textos.first), t(textos.second), prefs.brotoAtivo && prefs.brotoMarcado(chave), cantoDeGrupo(i, itens.size, 28.dp, 4.dp), icone, prefs.brotoAtivo) { alterna(chave) }
+        }
+    }
+    Secao(t("Jeito dele"))
+    Cartao {
+        Texto(t("Tom das falas"), Letra.botao)
+        val tons = listOf("acolhedor" to "Acolhedor", "direto" to "Direto")
+        Segmento(tons.map { t(it.second) }, tons.indexOfFirst { it.first == prefs.brotoTom }, Modifier.padding(top = 10.dp), 56.dp) {
+            mudarGrupo(mudarEstado, "brotoCfg", "tom", tons[it].first)
+        }
+        Column(Modifier.padding(top = 10.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(cores.recipiente).padding(14.dp)) {
+            Texto(t("Exemplo"), Letra.nota, cores.suave)
+            Texto(t(if (prefs.brotoTom == "direto") "Você dormiu 6 h 10. Faltaram 50 min." else "Sua noite teve 6 h 10. Tudo bem, hoje dá para deitar um pouco mais cedo."))
+        }
+        Paragrafo(t(if (prefs.brotoTom == "direto") "A frase que tem o número, sem o enfeite." else "Frases completas, com o cuidado de não culpar."))
+    }
+    Espaco(3.dp)
+    Chave(t("Animações"), t("Movimento e reação ao toque"), prefs.brotoAtivo && prefs.brotoMarcado("anima"), RoundedCornerShape(28.dp), Simbolos.BROTO_ANIMA, prefs.brotoAtivo) { alterna("anima") }
+    Secao(t("Banco que ele lê"))
+    val registrosLidos = listOf("steps", "min", "kcal", "km", "sleep", "hr", "fc", "load", "stress", "weight", "spo2", "energy").sumOf { registros.serie(it).size } +
+        registros.treinos.size + registros.diasComNoite.size
+    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Dado(t("Registros"), num(registrosLidos.toDouble()), cantoDeGrupo(0, 3, 28.dp, 4.dp))
+        Dado(t("Período"), if (registrosLidos == 0) t("Sem registros") else t("%s a %s", dataCompleta(registros.primeiroDia), dataCompleta(registros.ultimoDia)), cantoDeGrupo(1, 3, 28.dp, 4.dp))
+        Dado(t("Origem"), t("Neste aparelho"), cantoDeGrupo(2, 3, 28.dp, 4.dp))
+    }
+    Espaco()
+    Aviso(t("A conversa com o Broto continua no ícone Meu Ritmo."))
+}
+
+@Composable
+private fun Dado(nome: String, valor: String, forma: RoundedCornerShape) {
+    val cores = LocalCores.current
+    Column(Modifier.fillMaxWidth().clip(forma).background(cores.cartao).padding(horizontal = 16.dp, vertical = 14.dp)) {
+        Texto(nome, Letra.nota, cores.suave)
+        Texto(valor, Letra(20f, 28f, 800, 120f, 100f))
+    }
+}
+
+@Composable
+private fun Privacidade(registros: Registros, mudarEstado: ((JSONObject) -> Unit) -> Unit) {
+    val cores = LocalCores.current
+    val prefs = registros.prefs
+    Cartao(cor = cores.recipiente) {
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            SeloDeForma(FormaM3.Cookie9, cores.primario, 64.dp) { Simbolo(Simbolos.LOCK, cores.sobrePrimario, 28.dp) }
+            Texto(t("Seus dados, neste aparelho"), Letra.cartao, modifier = Modifier.padding(top = 8.dp))
+            Texto(t("Escolha o que aparece no Início."), Letra.apoio, cores.suave)
+        }
+    }
+    Espaco()
+    Chave(t("Ocultar peso e exames no Início"), "", prefs.ocultaPeso, RoundedCornerShape(20.dp)) { mudarGrupo(mudarEstado, "visual", "oculta", it) }
+    Secao(t("Mais proteção"))
+    val opcoes = listOf(
+        Triple("num", "Borrar números no Início", "Segure o cartão para ver"),
+        Triple("nome", "Não mostrar meu nome", "Nas saudações e falas do Broto"),
+        Triple("fora", "Borrar ao trocar de app", "Esconde a tela quando você sai")
+    )
+    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        opcoes.forEachIndexed { i, (chave, titulo, descricao) ->
+            Chave(t(titulo), t(descricao), prefs.privado(chave), cantoDeGrupo(i, opcoes.size, 20.dp, 4.dp)) { mudarGrupo(mudarEstado, "priv", chave, it) }
+        }
+    }
+    Secao(t("Bom saber"))
+    Aviso(t("Ocultar só esconde os cartões. Os dados continuam no arquivo, sem proteção por senha."))
+}
+
+private val gruposDaSaude = listOf(
+    "Atividade" to listOf("READ_STEPS" to "Passos", "READ_DISTANCE" to "Distância", "READ_EXERCISE" to "Exercícios", "READ_ACTIVE_CALORIES_BURNED" to "Calorias ativas queimadas", "READ_TOTAL_CALORIES_BURNED" to "Calorias totais queimadas", "READ_FLOORS_CLIMBED" to "Andares subidos"),
+    "Sono" to listOf("READ_SLEEP" to "Sono"),
+    "Sinais vitais" to listOf("READ_HEART_RATE" to "Frequência cardíaca", "READ_RESTING_HEART_RATE" to "Frequência cardíaca em repouso", "READ_OXYGEN_SATURATION" to "Saturação de oxigênio"),
+    "Medidas corporais" to listOf("READ_WEIGHT" to "Peso", "READ_HEIGHT" to "Altura"),
+    "Nutrição" to listOf("READ_HYDRATION" to "Hidratação"),
+    "Acesso adicional" to listOf("READ_HEALTH_DATA_HISTORY" to "Acessar dados anteriores", "READ_HEALTH_DATA_IN_BACKGROUND" to "Acessar todos os dados em segundo plano")
+)
+
+@Composable
+private fun Conexao(registros: Registros, sistema: Sistema, mudarEstado: ((JSONObject) -> Unit) -> Unit) {
+    val cores = LocalCores.current
+    var estado by remember { mutableStateOf<JSONObject?>(null) }
+    LaunchedEffect(registros) { sistema.estadoDaSaude { estado = it } }
+    val hc = registros.estado.grupo("hc")
+    val ligada = hc.optBoolean("ligado")
+    val disponivel = estado?.optString("disponivel") ?: "…"
+    val permissoes = estado?.optJSONArray("permissoes")?.let { a -> (0 until a.length()).map { a.optString(it) } }.orEmpty()
+    fun tem(s: String) = permissoes.any { it.endsWith(s) }
+    val total = gruposDaSaude.sumOf { it.second.size }
+    val concedidas = gruposDaSaude.sumOf { g -> g.second.count { tem(it.first) } }
+    val falta = disponivel == "nao" || disponivel == "atualizar"
+    val titulo = when {
+        falta -> if (disponivel == "nao") "Não instalada" else "Precisa atualizar"
+        !ligada -> "Sincronização pausada"
+        estado != null && concedidas == 0 -> "Falta permitir o acesso"
+        else -> "Conectado"
+    }
+    val quando = hc.optLong("quando")
+    val regs = hc.optInt("regs")
+    Cartao(cor = cores.recipiente) {
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            SeloDeForma(FormaM3.Cookie9, cores.primario, 64.dp) { Simbolo(Simbolos.MONITOR_HEART, cores.sobrePrimario, 28.dp) }
+            Texto(t(titulo), Letra(22f, 28f, 800, 110f, 100f), modifier = Modifier.padding(top = 8.dp))
+            Texto(
+                when {
+                    disponivel == "nao" -> t("A Conexão Saúde não está neste celular. Toque em Gerir acesso para instalar.")
+                    disponivel == "atualizar" -> t("A Conexão Saúde precisa de atualização. Toque em Gerir acesso.")
+                    else -> t("Última leitura: %s", ha(quando)) + if (regs > 0) " · " + t("%s registros", num(regs.toDouble())) else ""
+                },
+                Letra.apoio, cores.suave, alinhar = TextAlign.Center
+            )
+        }
+        BotaoTonal(t("Atualizar agora"), Modifier.fillMaxWidth().padding(top = 12.dp), simbolo = Simbolos.SYNC, preenchido = true) { sistema.lerSaude() }
+    }
+    Espaco()
+    Chave(t("Sincronizar"), t("Atualiza quando você abre o ícone Meu Ritmo"), ligada, cantoDeGrupo(0, 2)) { mudarGrupo(mudarEstado, "hc", "ligado", it) }
+    Espaco(3.dp)
+    ItemLista(Simbolos.OPEN_IN_NEW, cores.circuloConexao, t("Gerir acesso"), t("Abre as permissões da Conexão Saúde"), cantoDeGrupo(1, 2)) { sistema.gerirSaude() }
+    Secao(t("O que o app lê"))
+    Texto(t("%d de %d permissões concedidas", concedidas, total), Letra.nota, cores.suave, Modifier.padding(start = 16.dp, bottom = 6.dp))
+    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        gruposDaSaude.forEachIndexed { i, (grupo, itens) ->
+            val n = itens.count { tem(it.first) }
+            Column(Modifier.fillMaxWidth().clip(cantoDeGrupo(i, gruposDaSaude.size, 20.dp, 4.dp)).background(cores.cartao).padding(16.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Texto(t(grupo), Letra.botao, modifier = Modifier.weight(1f))
+                    Texto(if (n == itens.size) "✓" else t("%d de %d", n, itens.size), Letra.botao, if (n == itens.size) cores.bom else cores.suave)
+                }
+                Texto(itens.joinToString(", ") { t(it.second) }, Letra.nota, cores.suave)
+            }
+        }
+    }
+    Paragrafo(t("A Conexão Saúde não tem um tipo de estresse, então essa nota continua vindo só do arquivo do Samsung Health. O Meu Ritmo só lê e guarda uma cópia neste celular."))
+}
+
+private fun ha(ms: Long): String {
+    if (ms <= 0) return t("Ainda não")
+    val s = maxOf(0.0, (System.currentTimeMillis() - ms) / 1000.0)
+    return when {
+        s < 45 -> t("Agora mesmo")
+        s < 3600 -> t("Há %d min", (s / 60).roundToInt())
+        s < 86400 -> t("Há %d h", (s / 3600).roundToInt())
+        else -> t("Há %d dias", (s / 86400).roundToInt())
+    }
+}
+
+@Composable
+private fun Importar(sistema: Sistema) {
+    Aviso(t("A leitura dos arquivos do Samsung Health, do Xiaomi e do OpenVitals continua no ícone Meu Ritmo. O que for importado lá aparece aqui."))
+    Espaco()
+    BotaoTonal(t("Abrir no Meu Ritmo"), Modifier.fillMaxWidth(), simbolo = Simbolos.OPEN_IN_NEW, preenchido = true) { sistema.abrirNoApp("dados") }
+}
+
+@Composable
+private fun Backup(sistema: Sistema) {
+    val cores = LocalCores.current
+    Cartao(cor = cores.recipiente) {
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            SeloDeForma(FormaM3.Cookie9, cores.primario, 64.dp) { Simbolo(Simbolos.CLOUD_UPLOAD, cores.sobrePrimario, 28.dp) }
+            Texto(t("Guarde uma cópia"), Letra.cartao, modifier = Modifier.padding(top = 8.dp))
+            Texto(t("O arquivo do backup não tem senha."), Letra.apoio, cores.suave)
+        }
+    }
+    Espaco()
+    BotaoTonal(t("Baixar cópia"), Modifier.fillMaxWidth(), simbolo = Simbolos.DOWNLOAD, preenchido = true) { sistema.baixarBackup() }
+    Espaco(8.dp)
+    BotaoTonal(t("Restaurar"), Modifier.fillMaxWidth(), simbolo = Simbolos.UPLOAD) { sistema.restaurarBackup() }
+    Secao(t("O que vai na cópia"))
+    Fichas(listOf("Perfil", "Metas", "Widgets", "Exames", "Dados importados", "Conexão Saúde").map { t(it) }, cor = cores.cartao, tinta = cores.texto)
+}
+
+@Composable
+private fun Armazenamento(registros: Registros, sistema: Sistema) {
+    val cores = LocalCores.current
+    val contexto = LocalContext.current
+    val bytes = remember(registros) { sistema.tamanhoDosArquivos() }
+    val medidas = listOf(
+        "spo2" to "Oxigênio no sangue", "energy" to "Energia estimada", "steps" to "Passos", "sleep" to "Sono", "hr" to "Batimentos no sono",
+        "fc" to "Frequência cardíaca", "weight" to "Peso", "stress" to "Estresse", "kcal" to "Calorias ativas", "km" to "Distância",
+        "min" to "Minutos ativos", "load" to "Carga de cardio", "rest" to "Frequência em repouso"
+    ).map { it.second to registros.serie(it.first).size }.filter { it.second > 0 }
+    Cartao(cor = cores.recipiente) {
+        Texto(t("Arquivos com os registros"), Letra.nota, cores.suave)
+        Texto(Formatter.formatShortFileSize(contexto, bytes), Letra.numero(44f), cores.primario)
+        Texto(if (medidas.isEmpty()) t("Sem registros") else t("De %s a %s", dataCompleta(registros.primeiroDia), dataCompleta(registros.ultimoDia)), Letra.apoio)
+    }
+    Secao(t("Registros por medida"))
+    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        val todas = medidas + listOf("Noites de sono com detalhes" to registros.diasComNoite.size, "Treinos" to registros.treinos.size)
+        todas.forEachIndexed { i, (nome, n) ->
+            Row(Modifier.fillMaxWidth().clip(cantoDeGrupo(i, todas.size, 20.dp, 4.dp)).background(cores.cartao).padding(horizontal = 16.dp, vertical = 12.dp)) {
+                Texto(t(nome), modifier = Modifier.weight(1f))
+                Texto(num(n.toDouble()), Letra.corpo.copy(peso = 700))
+            }
+        }
+    }
+    Secao(t("Apagar dados"))
+    Aviso(t("Apagar por dia, mês, ano ou tudo continua no ícone Meu Ritmo, que pede confirmação."))
+    Espaco()
+    BotaoTonal(t("Abrir no Meu Ritmo"), Modifier.fillMaxWidth(), simbolo = Simbolos.OPEN_IN_NEW) { sistema.abrirNoApp("armaz") }
+}
+
+@Composable
+private fun Notificacoes(registros: Registros, sistema: Sistema, mudarEstado: ((JSONObject) -> Unit) -> Unit) {
+    val cores = LocalCores.current
+    val contexto = LocalContext.current
+    val salvos = registros.estado.grupo("lembretes")
+    var sistemaDiz by remember { mutableStateOf(sistema.lembretes()) }
+    val ajustes = JSONObject().put("bebidas", false).put("inicio", 8).put("fim", 22).put("atencao", false).put("horaAtencao", 20)
+        .put("backup", false).put("ciclo", false).put("remedios", false).put("consultas", false)
+    salvos.keys().forEach { ajustes.put(it, salvos.get(it)) }
+    listOf("bebidas", "atencao", "backup", "ciclo", "remedios", "consultas").forEach { if (sistemaDiz.has(it)) ajustes.put(it, sistemaDiz.optBoolean(it)) }
+
+    fun salvar(novo: JSONObject) {
+        mudarEstado { it.put("lembretes", novo) }
+        sistema.salvarLembretes(novo)
+        sistemaDiz = JSONObject()
+    }
+    fun copia() = JSONObject(ajustes.toString())
+    fun padraoDeHorario(chave: String) = when (chave) {
+        "bebidas" -> "%02d:00".format(ajustes.optInt("inicio", 8))
+        "atencao" -> "%02d:00".format(ajustes.optInt("horaAtencao", 20))
+        "remedios" -> "08:00"
+        else -> "09:00"
+    }
+    fun horarios(chave: String): List<String> {
+        val a = ajustes.optJSONObject("horarios")?.optJSONArray(chave)
+        return if (a != null && a.length() > 0) (0 until a.length()).map { a.get(it).toString() } else listOf(padraoDeHorario(chave))
+    }
+    fun gravarHorarios(chave: String, lista: List<String>) {
+        val o = copia()
+        val h = o.optJSONObject("horarios") ?: JSONObject()
+        val ordenada = lista.distinct().sorted()
+        h.put(chave, JSONArray(ordenada))
+        o.put("horarios", h)
+        if (chave == "bebidas") {
+            val primeiro = ordenada.first().take(2).toInt()
+            o.put("inicio", primeiro)
+            o.put("fim", minOf(24, maxOf(o.optInt("fim", 22), ordenada.last().take(2).toInt() + 1)))
+        }
+        if (chave == "atencao") o.put("horaAtencao", ordenada.first().take(2).toInt())
+        salvar(o)
+    }
+
+    val saude = listOf(
+        listOf("bebidas", "Água e bebidas", "Até bater a meta do dia"),
+        listOf("atencao", "Atenção plena", "Uma pausa por dia"),
+        listOf("remedios", "Medicamentos", "Nenhum horário de remédio."),
+        listOf("consultas", "Consultas", "Nenhuma com lembrete")
+    )
+    val app = listOf(listOf("backup", "Backup", "Se passar 7 dias sem cópia"))
+    val ligados = (saude + app).count { ajustes.optBoolean(it[0]) }
+    Cartao(cor = cores.recipiente) {
+        Texto(
+            if (ligados == 0) t("Nenhum aviso ligado") else if (ligados == 1) t("1 aviso ligado") else t("%d avisos ligados", ligados),
+            Letra.cartao
+        )
+        Texto(t("de %d disponíveis", saude.size + app.size), Letra.nota, cores.suave)
+    }
+    listOf("Saúde" to saude, "App" to app).forEach { (nome, itens) ->
+        Secao(t(nome))
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            itens.forEachIndexed { i, (chave, titulo, descricao) ->
+                val forma = cantoDeGrupo(i, itens.size, 20.dp, 4.dp)
+                Column(Modifier.clip(forma).background(cores.cartao)) {
+                    Chave(t(titulo), t(descricao), ajustes.optBoolean(chave), RoundedCornerShape(4.dp)) { v -> salvar(copia().put(chave, v)) }
+                    if (ajustes.optBoolean(chave) && chave != "backup") Row(
+                        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        val lista = horarios(chave)
+                        @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+                        androidx.compose.foundation.layout.FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            lista.forEach { h ->
+                                Texto(
+                                    if (lista.size > 1) "$h ×" else h, Letra.botao, cores.sobreRecipiente,
+                                    Modifier.clip(RoundedCornerShape(999.dp)).background(cores.recipiente)
+                                        .clickable(enabled = lista.size > 1) { gravarHorarios(chave, lista - h) }.padding(horizontal = 16.dp, vertical = 14.dp)
+                                )
+                            }
+                        }
+                        BotaoTonal(t("Adicionar"), simbolo = Simbolos.ADD) {
+                            TimePickerDialog(contexto, { _, h, m -> gravarHorarios(chave, lista + "%02d:%02d".format(h, m)) }, 12, 0, true).show()
+                        }
+                    }
+                }
+            }
+        }
+    }
+    Secao(t("No Android"))
+    ItemLista(Simbolos.NOTIFICATIONS, cores.recipiente, t("Categorias"), t("Som e prioridade de cada aviso"), cantoDeGrupo(0, 2)) { sistema.categoriasDeNotificacao() }
+    Espaco(3.dp)
+    ItemLista(Simbolos.TIMER, cores.recipiente, t("Ao vivo"), t("Água na Now Bar da Samsung"), cantoDeGrupo(1, 2)) { sistema.notificacoesAoVivo() }
+    Paragrafo(t("Os avisos podem atrasar alguns minutos."))
+}
+
+@Composable
+private fun UnidadesDeMedida(registros: Registros, mudarEstado: ((JSONObject) -> Unit) -> Unit) {
+    val prefs = registros.prefs
+    Secao(t("Distância e velocidade"))
+    Opcoes(listOf("km" to t("Quilômetros (km)"), "mi" to t("Milhas (mi)")), prefs.distancia) { mudarGrupo(mudarEstado, "unid", "dist", it) }
+    Secao(t("Peso"))
+    Opcoes(listOf("kg" to t("Quilogramas (kg)"), "lb" to t("Libras (lb)")), prefs.peso) { mudarGrupo(mudarEstado, "unid", "peso", it) }
+    Secao(t("Energia"))
+    Opcoes(listOf("kcal" to t("Quilocalorias (kcal)"), "kJ" to t("Quilojoules (kJ)")), prefs.energia) { mudarGrupo(mudarEstado, "unid", "energia", it) }
+    Paragrafo(t("Os campos em que você digita valores continuam em km, kg e kcal."))
+}
+
+@Composable
+private fun Sobre(sistema: Sistema) {
+    val cores = LocalCores.current
+    Cartao(cor = cores.recipiente) {
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(Modifier.size(72.dp).background(cores.primario, CircleShape), contentAlignment = Alignment.Center) {
+                Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
+                    listOf(16, 28, 40, 40, 28, 16).forEach { Box(Modifier.size(6.dp, it.dp).background(cores.sobrePrimario, RoundedCornerShape(999.dp))) }
+                }
+            }
+            Texto("Meu Ritmo", Letra(28f, 36f, 800, 110f, 100f), modifier = Modifier.padding(top = 8.dp))
+            Texto(t("Versão %s", sistema.version()), Letra.botao)
+        }
+    }
+    Espaco()
+    Aviso(t("Software livre sob a licença GPL-3.0. Os registros ficam neste aparelho."))
+    Espaco()
+    BotaoTonal(t("Novidades, política e licença"), Modifier.fillMaxWidth().heightIn(min = 48.dp), simbolo = Simbolos.OPEN_IN_NEW) { sistema.abrirNoApp("versao") }
+}

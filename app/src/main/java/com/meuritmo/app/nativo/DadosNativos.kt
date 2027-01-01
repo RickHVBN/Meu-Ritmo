@@ -21,7 +21,17 @@ class DadosNativos(context: Context) {
         return try { JSONObject(texto) } catch (_: Exception) { JSONObject() }
     }
 
+    private val lidos = HashMap<String, Pair<String, JSONObject>>()
+
+    /** Para telas que só leem: reaproveita o objeto enquanto o arquivo não muda. */
+    fun objetoParaLeitura(chave: String): JSONObject = synchronized(trava) {
+        val arq = File(pasta, "$chave.json")
+        val marca = "${arq.lastModified()} ${arq.length()}"
+        lidos[chave]?.takeIf { it.first == marca }?.second ?: objeto(chave).also { lidos[chave] = marca to it }
+    }
+
     fun gravar(chave: String, json: String) = synchronized(trava) {
+        lidos.remove(chave)
         if (!pasta.exists()) pasta.mkdirs()
         val destino = File(pasta, "$chave.json")
         val temporario = File(pasta, "$chave.tmp")
@@ -140,14 +150,55 @@ class DadosNativos(context: Context) {
         else t("Leitura gravada: %d registros.", regs)
     }
 
-    fun somarAgua(dia: String, ml: Int) {
+    /** Lê, muda e grava o estado de uma vez, sem perder o que a outra versão escreveu. */
+    fun mudarEstado(mudar: (JSONObject) -> Unit) = synchronized(trava) {
         val estado = estado()
-        val agua = estado.optJSONObject("agua") ?: JSONObject().put("meta", 2000).put("d", JSONObject())
-        val dias = agua.optJSONObject("d") ?: JSONObject()
-        dias.put(dia, dias.optInt(dia, 0) + ml)
-        agua.put("d", dias)
-        estado.put("agua", agua)
+        mudar(estado)
         gravarEstado(estado)
+    }
+
+    /** Soma sobre o maior entre o arquivo e o que veio da Now Bar, e devolve o total do dia e a meta. */
+    fun somarAgua(dia: String, ml: Int, jaNaNowBar: Int): Pair<Int, Int> {
+        var resultado = 0 to 2000
+        mudarEstado { estado ->
+            val agua = estado.optJSONObject("agua") ?: JSONObject().put("meta", 2000).put("d", JSONObject())
+            val dias = agua.optJSONObject("d") ?: JSONObject()
+            val total = maxOf(dias.optInt(dia, 0), jaNaNowBar) + ml
+            dias.put(dia, total)
+            agua.put("d", dias)
+            estado.put("agua", agua)
+            resultado = total to agua.optInt("meta", 2000)
+        }
+        return resultado
+    }
+
+    fun lista(chave: String): JSONArray = texto(chave)?.let { try { JSONArray(it) } catch (_: Exception) { null } } ?: JSONArray()
+
+    fun tamanho(): Long = pasta.listFiles()?.filter { it.isFile }?.sumOf { it.length() } ?: 0L
+
+    /** O mesmo formato do backup da versão em HTML: uma chave por grupo de registros. */
+    fun backup(): String = synchronized(trava) {
+        val saida = JSONObject()
+        val estado = estado()
+        estado.keys().forEach { if (it != "origem" && it != "quando") saida.put(it, estado.get(it)) }
+        for (chave in listOf("imp", "extra", "hc-outros")) if (texto(chave) != null) saida.put(chave, objeto(chave))
+        if (texto("exames") != null) saida.put("exames", lista("exames"))
+        saida.toString()
+    }
+
+    /** Devolve falso quando o arquivo não é um backup do app. */
+    fun restaurar(json: String): Boolean = synchronized(trava) {
+        val copia = try { JSONObject(json) } catch (_: Exception) { return false }
+        val conhecidas = listOf("imp", "extra", "perfil", "goal", "widgets", "exames")
+        if (conhecidas.none { copia.has(it) && !copia.isNull(it) }) return false
+        val estado = estado()
+        copia.keys().forEach { chave ->
+            if (copia.isNull(chave) || chave == "origem" || chave == "quando") return@forEach
+            if (chave == "imp" || chave == "extra" || chave == "hc-outros" || chave == "exames") gravar(chave, copia.get(chave).toString())
+            else estado.put(chave, copia.get(chave))
+        }
+        gravarEstado(estado)
+        true
     }
 
     companion object {
