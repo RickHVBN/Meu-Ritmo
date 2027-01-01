@@ -325,11 +325,13 @@ class SaudeConnect(private val context: Context) {
             val d = dia(r.startTime)
             dia(r.endTime)
             val minutos = ChronoUnit.MINUTES.between(r.startTime, r.endTime)
-            if (minutos > 120 && d in diasFinos) continue
+            if (minutos > 60 && d in diasFinos) continue
             passosTrecho.add(Triple(r.startTime, r.endTime, r.count))
             passos[d] = (passos[d] ?: 0) + r.count
-            if (minutos > 20) espalharHora(r.startTime, r.endTime, r.count.toDouble(), horaPassos)
-            else espalhar(r.startTime, r.endTime, r.count.toDouble(), horaPassos, minutoPassos) { _, _ -> }
+            if (minutos <= 60) {
+                if (minutos > 20) espalharHora(r.startTime, r.endTime, r.count.toDouble(), horaPassos)
+                else espalhar(r.startTime, r.endTime, r.count.toDouble(), horaPassos, minutoPassos) { _, _ -> }
+            }
         }
         porDia("steps", passos, 0)
         porDia("km", km, 1)
@@ -350,6 +352,7 @@ class SaudeConnect(private val context: Context) {
         porDia("spo2", ox.mapValues { it.value.average() }, 0)
         porDia("fc", fcN.mapValues { (fcSoma[it.key] ?: 0.0) / it.value }, 0)
         porDia("basal", basal, 0)
+        porDia("gasto", total, 0)
         if (noite.isNotEmpty()) {
             val o = JSONObject()
             noite.forEach { (d, a) -> o.put(d, a) }
@@ -448,7 +451,6 @@ class SaudeConnect(private val context: Context) {
                 for (h in 0 until 24) {
                     var n = 0
                     for (m in 0 until 60) if (mins[h * 60 + m] > 0) n++
-                    if (n == 0 && s[h] >= 100) n = (s[h] / 100.0).toInt().coerceIn(1, 60)
                     ativos.put(n)
                     somaMin += n
                 }

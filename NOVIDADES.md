@@ -1,10 +1,10 @@
-# Meu Ritmo 0.1.105.30
+# Meu Ritmo 0.1.105.31
 
 O APK desta versão ainda não foi gerado.  
 Pacote: `com.meuritmo.app`  
-Código de versão: `1105024`
+Código de versão: `1105025`
 
-Os dados novos da Conexão Saúde ganham telas simples e widgets no padrão do início. A atividade diária volta a mostrar tempo ativo e calorias ativas. O gráfico extra de passos por minuto saiu, porque a tela já tem o gráfico de passos.
+Os gráficos de passos e tempo ativo deixam de espalhar o total do dia por todas as horas. O total de calorias aparece quando a leitura traz esse registro. O treino do OpenVitals passa a juntar distância, calorias e batimentos que estão nos registros do mesmo horário.
 
 A água volta para a notificação ao vivo durante o horário dos lembretes. Escolher um horário deixa de travar a tela. A leitura da Conexão Saúde atualiza o app sem reiniciar. Oxigênio e batimentos do sono entram nos gráficos que a tela de sono já tem. A abertura não pula com o toque e segue em movimento enquanto o app carrega. O treino passa a mostrar distância, calorias, passos e batimentos quando esses registros existem. A Conexão Saúde não oferece estresse: essa nota continua vindo do arquivo do Samsung Health.
 
@@ -33,6 +33,7 @@ O Broto é o mascote. O desenho dele não muda sem pedido. Ele consulta o que j�
 
 ## Novidades até esta versão
 
+- **0.1.105.31.** Gráficos de passos e tempo ativo, total de calorias e dados do treino importado.
 - **0.1.105.30.** Telas e widgets dos dados novos da Conexão Saúde, tempo ativo e calorias ativas na atividade diária.
 - **0.1.105.29.** Leitura de todos os tipos da Conexão Saúde e ajuste do acesso adicional.
 - **0.1.105.28.** Notificação ao vivo da água, horário sem travar, leitura da Conexão Saúde sem reiniciar, gráficos de sono já existentes, abertura sem pulo e dados do treino.
@@ -49,4 +50,4 @@ O Broto é o mascote. O desenho dele não muda sem pedido. Ele consulta o que j�
 - **0.1.101.4.** Conexão Saúde nos Ajustes.
 - **0.1.100.4.** Primeira versão em APK.
 
-Para instalar por cima, use um `versionCode` maior que o que já está no celular. Esta build é a `1105024`. A assinatura tem de ser a mesma chave de sempre, que não está no Git.
+Para instalar por cima, use um `versionCode` maior que o que já está no celular. Esta build é a `1105025`. A assinatura tem de ser a mesma chave de sempre, que não está no Git.

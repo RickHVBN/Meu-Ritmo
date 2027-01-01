@@ -153,7 +153,7 @@ public class MainActivity extends ComponentActivity {
         Lembretes.aplicar(this);
         pedirPermissoes();
         pedirAlarmeExato();
-        String url = "https://appassets.androidplatform.net/assets/www/index.html?v=1105024";
+        String url = "https://appassets.androidplatform.net/assets/www/index.html?v=1105025";
         if (savedInstanceState == null) url += "&abre=1";
         web.loadUrl(url);
     }
