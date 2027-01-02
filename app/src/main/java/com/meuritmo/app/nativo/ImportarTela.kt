@@ -48,6 +48,9 @@ internal fun ImportarDados(dados: DadosNativos, sistema: Sistema, aoImportar: ()
     var ocupado by remember { mutableStateOf(false) }
     var plano by remember { mutableStateOf<PlanoSamsung?>(null) }
     var arquivoSamsung by remember { mutableStateOf<File?>(null) }
+    var nomeSamsung by remember { mutableStateOf("") }
+    var importado by remember { mutableStateOf(false) }
+    var registro by remember { mutableStateOf("") }
 
     fun copiar(uri: Uri, nome: String): File {
         val destino = File(contexto.cacheDir, "importar-" + nome.ifBlank { "arquivo" })
@@ -81,17 +84,108 @@ internal fun ImportarDados(dados: DadosNativos, sistema: Sistema, aoImportar: ()
         AjudaSamsung()
         if (plano != null && arquivoSamsung != null) {
             val p = plano!!
-            val novos = p.medidas.values.sumOf { it.size } + p.treinos.size + p.diasHr.size
-            Texto(t("%d novidades para importar", novos), Letra.cartao)
-            Texto(t("Nada foi gravado ainda. Um dia que já está no app permanece."), Letra.nota, cores.suave)
-            BotaoTonal(t("Importar o que é novo"), Modifier.fillMaxWidth(), preenchido = true) {
-                if (!ocupado) trabalhar {
-                    val msg = gravarSamsung(arquivoSamsung!!, dados, p)
-                    plano = null
-                    msg
+            val novos = p.itens.sumOf { it.novos + it.maior } + p.treinos.size + p.diasHr.size
+            Texto(t(if (importado) "O que entrou" else "O que tem neste arquivo"), Letra.cartao)
+            if (nomeSamsung.isNotEmpty()) Texto(nomeSamsung, Letra.apoio, cores.suave)
+            Texto(
+                t(if (importado) "Estes registros foram gravados neste aparelho." else "Nada foi gravado. Você escolhe se importa."),
+                Letra.nota, cores.suave
+            )
+            Texto(novos.toString(), Letra.numero(36f))
+            Texto(
+                t(if (importado) "novidades gravadas" else if (novos > 0) "novidades para importar" else "Nada novo neste arquivo"),
+                Letra.apoio, cores.suave
+            )
+            Texto(t(if (importado) "Entrou no app" else "Por medida"), Letra.cartao, modifier = Modifier.padding(top = 8.dp))
+            p.itens.forEach { item ->
+                val quantidade = item.novos + item.maior
+                val rotulo = when {
+                    quantidade == 0 -> t("nada novo")
+                    importado && quantidade == 1 -> t("1 entrou")
+                    importado -> t("%d entraram", quantidade)
+                    quantidade == 1 -> t("1 entra")
+                    else -> t("%d entram", quantidade)
+                }
+                SaibaMais(t(item.nome) + " · " + rotulo) {
+                    val partes = mutableListOf(t("%d no arquivo", item.noArquivo), t("%d já estavam", item.jaEstavam))
+                    if (item.maior > 0) partes.add(t("%d com total maior", item.maior))
+                    if (item.nota.isNotEmpty()) partes.add(t(item.nota))
+                    Texto(partes.joinToString(" · "), Letra.nota, cores.suave)
+                    item.exemplos.forEach { exemplo ->
+                        Texto(
+                            t("%s: %s → %s %s", dataCompleta(exemplo.dia), num(exemplo.antes, item.decimais), num(exemplo.depois, item.decimais), item.unidade).trim(),
+                            Letra.nota, cores.suave
+                        )
+                    }
                 }
             }
-            BotaoTonal(t("Cancelar"), Modifier.fillMaxWidth()) { plano = null; arquivoSamsung = null; estado = "" }
+            SaibaMais(t("Treinos") + " · " + if (p.treinos.isEmpty()) t("nada novo") else p.treinos.size.toString()) {
+                Texto(
+                    t("%d no arquivo · %d já estavam · %d caminhadas automáticas de fora", p.treinos.size + p.jaTreinos + p.caminhadas, p.jaTreinos, p.caminhadas),
+                    Letra.nota, cores.suave
+                )
+                p.treinos.take(4).forEach { treino ->
+                    Texto("${dataCompleta(treino.dia)} ${treino.hora} · ${treino.nome}", Letra.nota, cores.suave)
+                }
+                if (p.treinos.size > 4) Texto(t("e mais %d", p.treinos.size - 4), Letra.nota, cores.suave)
+            }
+            SaibaMais(t("Batimentos") + " · " + if (p.diasHr.isEmpty()) t("nada novo") else t("%d dias", p.diasHr.size)) {
+                Texto(t("%d dias com curva · %d já estavam.", p.diasHr.size + p.jaHr, p.jaHr), Letra.nota, cores.suave)
+                if (!importado) Texto(t("A média do dia, o coração no sono e a carga são calculados ao importar, só nestes dias."), Letra.nota, cores.suave)
+                if (p.soltos == 1) Texto(t("1 leitura solta sem curva ficou de fora."), Letra.nota, cores.suave)
+                else if (p.soltos > 1) Texto(t("%d leituras soltas sem curva ficaram de fora.", p.soltos), Letra.nota, cores.suave)
+            }
+            SaibaMais(t("O que não entra de novo")) {
+                Texto(t("Um dia que já está no app permanece. Não é substituído nem somado outra vez."), Letra.nota, cores.suave)
+                Texto(t("Em passos, calorias, distância e minutos, o número só sobe quando o arquivo traz um total maior. Diferença de arredondamento fica de fora."), Letra.nota, cores.suave)
+                Texto(t("%d caminhadas automáticas não viram treino: os passos delas já estão no dia.", p.caminhadas), Letra.nota, cores.suave)
+                val impossiveis = buildList {
+                    if (p.invalidosEstresse > 0) add(t("%d de estresse", p.invalidosEstresse))
+                    if (p.invalidosBatimentos > 0) add(t("%d de batimentos", p.invalidosBatimentos))
+                }
+                if (impossiveis.isNotEmpty()) Texto(t("Datas de relógio impossíveis ignoradas: %s.", impossiveis.joinToString(" e ")), Letra.nota, cores.suave)
+                val distancia = p.itens.firstOrNull { it.id == "km" }
+                if (distancia?.exemplos?.any { it.depois - it.antes >= 5 } == true) {
+                    Texto(t("Em alguns dias a distância do arquivo é bem maior que a do app. Os exemplos estão acima. Se não fizer sentido, cancele."), Letra.nota, cores.suave)
+                }
+            }
+            if (importado) {
+                BotaoTonal(t("Baixar registro da importação"), Modifier.fillMaxWidth()) {
+                    sistema.baixarTexto("Meu-Ritmo-importacao-Samsung.txt", registro)
+                }
+                BotaoTonal(t("Concluir"), Modifier.fillMaxWidth(), preenchido = true) {
+                    plano = null
+                    arquivoSamsung = null
+                    importado = false
+                    registro = ""
+                    estado = ""
+                }
+            } else {
+                if (novos > 0) BotaoTonal(t("Importar o que é novo"), Modifier.fillMaxWidth(), preenchido = true) {
+                    if (!ocupado) {
+                        ocupado = true
+                        escopo.launch {
+                            val msg = withContext(Dispatchers.IO) {
+                                try { gravarSamsung(arquivoSamsung!!, dados, p) }
+                                catch (_: Exception) { t("Não consegui ler esse arquivo.") }
+                            }
+                            if (!msg.startsWith(t("Não consegui"))) {
+                                registro = textoDoRegistro(p, nomeSamsung, p.diasHr.size, p.diasHr.size)
+                                importado = true
+                            }
+                            estado = msg
+                            ocupado = false
+                            aoImportar()
+                        }
+                    }
+                }
+                BotaoTonal(t(if (novos > 0) "Cancelar" else "Fechar"), Modifier.fillMaxWidth()) {
+                    plano = null
+                    arquivoSamsung = null
+                    importado = false
+                    estado = ""
+                }
+            }
         } else {
             BotaoArquivo(".zip", destaque = true, ocupado = ocupado) {
                 sistema.escolherArquivo(arrayOf("application/zip", "application/octet-stream", "*/*")) { uri, nome ->
@@ -111,6 +205,8 @@ internal fun ImportarDados(dados: DadosNativos, sistema: Sistema, aoImportar: ()
                         } else {
                             arquivoSamsung = resultado.first
                             plano = resultado.second
+                            nomeSamsung = nome.ifBlank { "samsung.zip" }
+                            importado = false
                             estado = ""
                         }
                     }

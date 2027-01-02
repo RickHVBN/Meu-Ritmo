@@ -6,6 +6,21 @@ import java.io.File
 import java.time.Instant
 import kotlin.math.roundToInt
 
+internal data class ExemploImportacao(val dia: String, val antes: Double, val depois: Double)
+
+internal data class ItemImportacao(
+    val id: String,
+    val nome: String,
+    val noArquivo: Int,
+    val jaEstavam: Int,
+    val novos: Int,
+    val maior: Int,
+    val exemplos: List<ExemploImportacao>,
+    val unidade: String,
+    val decimais: Int,
+    val nota: String = ""
+)
+
 internal class PlanoSamsung(
     val medidas: MutableMap<String, MutableMap<String, Any>> = mutableMapOf(),
     val treinos: MutableList<TreinoSamsung> = mutableListOf(),
@@ -14,7 +29,11 @@ internal class PlanoSamsung(
     val diasHr: List<String> = emptyList(),
     val arquivosHr: List<String> = emptyList(),
     val jaHr: Int = 0,
-    val reconhecido: Boolean = false
+    val reconhecido: Boolean = false,
+    val itens: List<ItemImportacao> = emptyList(),
+    val invalidosEstresse: Int = 0,
+    val invalidosBatimentos: Int = 0,
+    val soltos: Int = 0
 )
 
 internal data class TreinoSamsung(
@@ -114,6 +133,7 @@ internal fun analisarSamsung(arquivo: File, dados: DadosNativos): PlanoSamsung {
             }
         }
 
+        var invalidosEstresse = 0
         tabelaSamsung(zip, Regex("shealth\\.stress\\.\\d+\\.csv$"))?.let { tab ->
             val acum = mutableMapOf<String, MutableList<Double>>()
             tab.linhas.forEach { linha ->
@@ -121,7 +141,8 @@ internal fun analisarSamsung(arquivo: File, dados: DadosNativos): PlanoSamsung {
                 val nota = tab.cel(linha, tab.col("score")).toDoubleOrNull() ?: 0.0
                 if (bruto.isBlank() || nota <= 0) return@forEach
                 val dia = diaSamsung(bruto, true)
-                if (diaOk(dia)) acum.getOrPut(dia) { mutableListOf() }.add(nota)
+                if (!diaOk(dia)) { invalidosEstresse++; return@forEach }
+                acum.getOrPut(dia) { mutableListOf() }.add(nota)
             }
             acum.forEach { (dia, notas) -> guardar("stress", dia, notas.average().roundToInt()) }
         }
@@ -217,28 +238,168 @@ internal fun analisarSamsung(arquivo: File, dados: DadosNativos): PlanoSamsung {
 
         val diasHr = linkedSetOf<String>()
         val arquivos = linkedSetOf<String>()
-        var jaHr = 0
+        val jaDias = linkedSetOf<String>()
+        val semCurva = mutableMapOf<String, Int>()
+        var invalidosBatimentos = 0
         val hrday = extra.optJSONObject("hrday") ?: JSONObject()
         tabelaSamsung(zip, Regex("tracker\\.heart_rate\\.\\d+\\.csv$"))?.let { tab ->
             tab.linhas.forEach { linha ->
                 if (tab.cel(linha, tab.col("heart_rate")).isBlank()) return@forEach
                 val dia = diaSamsung(tab.cel(linha, tab.col("start_time")), true)
-                if (!diaOk(dia)) return@forEach
+                if (dia.isEmpty()) return@forEach
+                if (!diaOk(dia)) { invalidosBatimentos++; return@forEach }
                 val curva = tab.cel(linha, tab.col("binning_data"))
-                if (curva.isBlank()) return@forEach
-                if (hrday.has(dia)) { jaHr++; return@forEach }
+                if (curva.isBlank()) {
+                    if (!hrday.has(dia)) semCurva[dia] = (semCurva[dia] ?: 0) + 1
+                    return@forEach
+                }
+                if (hrday.has(dia)) { jaDias.add(dia); return@forEach }
                 diasHr.add(dia)
                 arquivos.add(curva)
             }
         }
+        diasHr.forEach { semCurva.remove(it) }
+        val soltos = semCurva.values.sum()
+        val jaHr = jaDias.size
 
         fasesDoSono(zip, plano)
+        val itens = classificarImportacao(dados, plano)
 
         val reconhecido = plano.medidas.isNotEmpty() || treinos.isNotEmpty() || ja > 0 || diasHr.isNotEmpty() || jaHr > 0
-        return PlanoSamsung(plano.medidas, treinos, ja, caminhadas, diasHr.toList(), arquivos.toList(), jaHr, reconhecido).also {
-            // medidas already filled on plano
-        }
+        return PlanoSamsung(
+            plano.medidas, treinos, ja, caminhadas, diasHr.toList(), arquivos.toList(), jaHr, reconhecido,
+            itens, invalidosEstresse, invalidosBatimentos, soltos
+        )
     }
+}
+
+private fun classificarImportacao(dados: DadosNativos, plano: PlanoSamsung): List<ItemImportacao> {
+    val imp = dados.objeto("imp")
+    fun numero(chave: String, dia: String): Double? {
+        val bloco = imp.optJSONObject(chave) ?: return null
+        if (!bloco.has(dia) || bloco.isNull(dia)) return null
+        return bloco.optDouble(dia).takeIf { !it.isNaN() }
+    }
+    fun objetoExiste(chave: String, dia: String): Boolean {
+        val bloco = imp.optJSONObject(chave) ?: return false
+        return bloco.has(dia) && !bloco.isNull(dia)
+    }
+    fun numerico(id: String, nome: String, unidade: String, decimais: Int, acumulado: Boolean, tolerancia: Double): ItemImportacao? {
+        val mapa = plano.medidas[id] ?: return null
+        var noArquivo = 0
+        var ja = 0
+        var novos = 0
+        var maior = 0
+        val exemplos = mutableListOf<ExemploImportacao>()
+        mapa.forEach { (dia, bruto) ->
+            if (!diaOk(dia)) return@forEach
+            val valor = (bruto as? Number)?.toDouble() ?: return@forEach
+            if (!(valor > 0)) return@forEach
+            noArquivo++
+            val velho = numero(id, dia)
+            when {
+                velho == null -> novos++
+                acumulado && valor > velho + tolerancia -> {
+                    maior++
+                    exemplos.add(ExemploImportacao(dia, velho, valor))
+                }
+                else -> ja++
+            }
+        }
+        if (noArquivo == 0) return null
+        return ItemImportacao(id, nome, noArquivo, ja, novos, maior, exemplos.sortedByDescending { it.depois - it.antes }.take(3), unidade, decimais)
+    }
+    fun objeto(id: String, nome: String, nota: String = ""): ItemImportacao? {
+        val mapa = plano.medidas[id] ?: return null
+        var noArquivo = 0
+        var ja = 0
+        var novos = 0
+        mapa.keys.forEach { dia ->
+            if (!diaOk(dia)) return@forEach
+            noArquivo++
+            if (objetoExiste(id, dia)) ja++ else novos++
+        }
+        if (noArquivo == 0) return null
+        return ItemImportacao(id, nome, noArquivo, ja, novos, 0, emptyList(), "", 0, nota)
+    }
+    val itens = mutableListOf<ItemImportacao>()
+    numerico("steps", "Passos", "passos", 0, true, 0.0)?.let(itens::add)
+    numerico("kcal", "Calorias ativas", "kcal", 1, true, 0.95)?.let(itens::add)
+    numerico("km", "Distância", "km", 1, true, 0.1)?.let(itens::add)
+    numerico("min", "Minutos ativos", "min", 0, true, 0.0)?.let(itens::add)
+    numerico("sleep", "Sono", "h", 1, false, 0.0)?.let(itens::add)
+    objeto("night", "Noites", "horário e duração")?.let(itens::add)
+    numerico("weight", "Peso", "kg", 1, false, 0.0)?.let(itens::add)
+    numerico("stress", "Estresse", "", 0, false, 0.0)?.let(itens::add)
+    numerico("spo2", "Oxigênio no sangue", "%", 0, false, 0.0)?.let(itens::add)
+    objeto("hora", "Passos por hora", "o app ainda não guardava essa divisão")?.let(itens::add)
+    objeto("andar", "Andares")?.let(itens::add)
+    objeto("basal", "Calorias em repouso")?.let(itens::add)
+
+    var fasesNovas = 0
+    var fasesJa = 0
+    plano.medidas["night"]?.forEach { (dia, bruto) ->
+        val fases = (bruto as? JSONArray)?.optString(2).orEmpty()
+        if (fases.isEmpty()) return@forEach
+        val antiga = imp.optJSONObject("night")?.optJSONArray(dia)?.optString(2).orEmpty()
+        if (antiga.isNotEmpty()) fasesJa++ else fasesNovas++
+    }
+    if (fasesNovas + fasesJa > 0) {
+        itens.add(ItemImportacao("fases", "Estágios do sono", fasesNovas + fasesJa, fasesJa, fasesNovas, 0, emptyList(), "", 0))
+    }
+    var oxigenioNovo = 0
+    var oxigenioJa = 0
+    plano.medidas["sn"]?.forEach { (dia, bruto) ->
+        if ((bruto as? JSONObject)?.has("o") != true) return@forEach
+        val antigo = imp.optJSONObject("sn")?.optJSONObject(dia)
+        if (antigo?.has("o") == true) oxigenioJa++ else oxigenioNovo++
+    }
+    if (oxigenioNovo + oxigenioJa > 0) {
+        itens.add(ItemImportacao("sn", "Oxigênio durante o sono", oxigenioNovo + oxigenioJa, oxigenioJa, oxigenioNovo, 0, emptyList(), "", 0))
+    }
+    return itens
+}
+
+internal fun textoDoRegistro(plano: PlanoSamsung, nomeArquivo: String, curvas: Int, derivados: Int): String {
+    val linhas = mutableListOf<String>()
+    linhas.add("Meu Ritmo — registro da importação do Samsung Health")
+    linhas.add("Arquivo: $nomeArquivo")
+    linhas.add("Quando: " + java.time.LocalDateTime.now().toString().replace('T', ' ').take(16))
+    linhas.add("")
+    linhas.add("Um dia que já existia não foi substituído nem empilhado.")
+    linhas.add("Passos, calorias, distância e minutos só subiram quando o total do arquivo era maior.")
+    linhas.add("Caminhadas automáticas não entraram como treino.")
+    linhas.add("")
+    plano.itens.forEach { item ->
+        linhas.add(item.nome)
+        linhas.add("  No arquivo: ${item.noArquivo}")
+        linhas.add("  Já estavam: ${item.jaEstavam}")
+        linhas.add("  Novos: ${item.novos}")
+        if (item.maior > 0) linhas.add("  Total maior: ${item.maior}")
+        item.exemplos.forEach { exemplo ->
+            linhas.add("  ${dataCompleta(exemplo.dia)}: ${num(exemplo.antes, item.decimais)} → ${num(exemplo.depois, item.decimais)} ${item.unidade}".trimEnd())
+        }
+        linhas.add("")
+    }
+    linhas.add("Treinos")
+    linhas.add("  Novos: ${plano.treinos.size}")
+    linhas.add("  Já estavam: ${plano.jaTreinos}")
+    linhas.add("  Caminhadas automáticas deixadas de fora: ${plano.caminhadas}")
+    plano.treinos.forEach { treino ->
+        linhas.add("  ${dataCompleta(treino.dia)} ${treino.hora} · ${treino.nome} · ${treino.minutos} min · ${treino.kcal} kcal")
+    }
+    linhas.add("")
+    linhas.add("Batimentos")
+    linhas.add("  Dias novos com curva: ${plano.diasHr.size}")
+    linhas.add("  Dias que já estavam: ${plano.jaHr}")
+    linhas.add("  Curvas gravadas: $curvas")
+    linhas.add("  Médias, coração no sono e carga calculados para dias novos: $derivados")
+    if (plano.diasHr.isNotEmpty()) linhas.add("  Dias: " + plano.diasHr.joinToString(", ") { dataCompleta(it) })
+    linhas.add("")
+    if (plano.invalidosEstresse > 0 || plano.invalidosBatimentos > 0) {
+        linhas.add("Datas impossíveis ignoradas: estresse ${plano.invalidosEstresse}, batimentos ${plano.invalidosBatimentos}.")
+    }
+    return linhas.joinToString("\n")
 }
 
 private fun fasesDoSono(zip: ZipAberto, plano: PlanoSamsung) {
@@ -316,7 +477,20 @@ internal fun gravarSamsung(arquivo: File, dados: DadosNativos, plano: PlanoSamsu
             }
             zip.porNome(treino.local)?.let { nome ->
                 val pontos = jsonLista(zip.texto(nome)).filter { it.has("latitude") }
-                if (pontos.size > 1) meta.put("rota", pontos.size)
+                if (pontos.size > 1) {
+                    meta.put("rota", pontos.size)
+                    val passo = kotlin.math.ceil(pontos.size / 120.0).toInt().coerceAtLeast(1)
+                    val amostra = pontos.filterIndexed { i, _ -> i % passo == 0 }
+                    val cos = kotlin.math.cos(amostra.first().optDouble("latitude") * Math.PI / 180.0)
+                    val xs = amostra.map { it.optDouble("longitude") * cos }
+                    val ys = amostra.map { -it.optDouble("latitude") }
+                    val minX = xs.min(); val minY = ys.min()
+                    val escala = maxOf((xs.max() - minX) / 300.0, (ys.max() - minY) / 200.0, 0.000001)
+                    meta.put("rt", JSONArray(xs.mapIndexed { i, x -> "${Math.round((x - minX) / escala)},${Math.round((ys[i] - minY) / escala)}" }))
+                    val gps = medidas.getOrPut("gps") { mutableMapOf() }.toMutableMap()
+                    gps["${treino.dia} ${treino.hora}"] = JSONArray(amostra.map { JSONArray().put(it.optDouble("latitude")).put(it.optDouble("longitude")) })
+                    medidas["gps"] = gps
+                }
             }
             treinos.add(JSONArray().put(treino.dia).put(treino.nome.substringBefore(" · ")).put(treino.minutos).put(treino.kcal).put("Galaxy Fit 3").put(meta))
         }
@@ -342,6 +516,27 @@ internal fun gravarSamsung(arquivo: File, dados: DadosNativos, plano: PlanoSamsu
             mapa.forEach { (d, v) -> if (d !in destino) destino[d] = v }
             medidas[chave] = destino
         }
+        val sn = (medidas["sn"] ?: emptyMap()).toMutableMap()
+        noites.forEach { (diaNoite, noite) ->
+            val lista = porDia[diaNoite] ?: return@forEach
+            val inicioNoite = noite.optInt(0)
+            val duracaoNoite = noite.optInt(1)
+            if (duracaoNoite <= 0) return@forEach
+            val faixas = Array(48) { mutableListOf<Double>() }
+            lista.forEach { (minuto, batida) ->
+                val decorrido = (minuto - inicioNoite + 1440) % 1440
+                if (decorrido < duracaoNoite) faixas[(decorrido.toDouble() / duracaoNoite * 48).toInt().coerceIn(0, 47)].add(batida)
+            }
+            if (faixas.count { it.isNotEmpty() } < 5) return@forEach
+            val atual = (sn[diaNoite] as? JSONObject) ?: JSONObject()
+            if (!atual.has("h")) {
+                atual.put("h", JSONArray(faixas.map { if (it.isEmpty()) 0 else it.average().roundToInt() }))
+                val todos = faixas.flatMap { it }
+                atual.put("hm", todos.average().roundToInt())
+                sn[diaNoite] = atual
+            }
+        }
+        if (sn.isNotEmpty()) medidas["sn"] = sn
         juntar("fc", coracao.fc)
         juntar("hr", coracao.hr)
         juntar("load", coracao.load)

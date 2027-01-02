@@ -119,7 +119,7 @@ private fun verbo(nome: String) = t(if (Idioma.codigo() == "pt" && plural.contai
 private class Slide(val rotulo: String, val fala: String, val treino: Boolean, val conteudo: @Composable () -> Unit)
 
 @Composable
-internal fun TelaTendencias(registros: Registros) {
+internal fun TelaTendencias(registros: Registros, ir: (String) -> Unit = {}) {
     val cores = LocalCores.current
     var periodo by rememberSaveable { mutableIntStateOf(30) }
     val todas = remember(registros, periodo, Idioma.escolha) {
@@ -139,14 +139,15 @@ internal fun TelaTendencias(registros: Registros) {
         }
         todas.forEach { (nomeDoGrupo, medidas) ->
             Inteira { Secao(t(nomeDoGrupo)) }
-            medidas.forEach { (m, x) -> CartaoDaTendencia(m, x, periodo, registros.ultimoDia) }
+            medidas.forEach { (m, x) -> CartaoDaTendencia(m, x, periodo, registros.ultimoDia, ir) }
         }
+        Inteira { CartoesDaSemana(registros, ir) }
         Inteira { Texto(t("A linha é a média móvel de 7 dias e os pontos são os valores diários. Cor neutra indica mudança que sozinha não é boa nem ruim."), Letra.nota, cores.suave, Modifier.padding(horizontal = 4.dp, vertical = 8.dp)) }
     }
 }
 
 @Composable
-private fun CartaoDaTendencia(m: Medida, x: Tendencia, periodo: Int, ultimo: String) {
+private fun CartaoDaTendencia(m: Medida, x: Tendencia, periodo: Int, ultimo: String, ir: (String) -> Unit) {
     val cores = LocalCores.current
     val cor = if (m.terciaria) cores.terciario else cores.primario
     val corDoTexto = when (x.bom) {
@@ -154,7 +155,7 @@ private fun CartaoDaTendencia(m: Medida, x: Tendencia, periodo: Int, ultimo: Str
         false -> cores.erro
         null -> cores.suave
     }
-    Cartao {
+    Cartao(abrir = { ir(if (m.chave == "rest" || m.chave == "fc") "fc" else if (m.chave == "weight") "weight" else if (m.chave == "energy") "energia" else if (m.chave == "load") "carga" else if (m.chave == "stress") "estresse" else if (m.chave == "sleep") "sono" else "medida/${m.chave}") }) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Texto(t(m.nome), Letra.cartao, cor, Modifier.weight(1f))
             Texto(x.texto, Letra.botao, corDoTexto)

@@ -27,6 +27,7 @@ internal class Preferencias(private val estado: JSONObject) {
     val tema = visual.optString("tema", "auto").ifEmpty { "auto" }
     val tamanhoTela = visual.optDouble("texto", 1.0).toFloat().coerceIn(1f, 1.2f)
     val ocultaPeso = visual.optBoolean("oculta", false)
+    val gestoVoltar = visual.opt("gesto")?.toString() != "false"
     val fonte = (estado.opt("fonte")?.toString()?.toIntOrNull() ?: 100).coerceIn(90, 115)
 
     val animacoes = texto("anim", "auto")
@@ -55,6 +56,7 @@ internal class Preferencias(private val estado: JSONObject) {
     val borraNumeros = priv.optBoolean("num", false)
     val escondeNome = priv.optBoolean("nome", false)
     val borraFora = priv.optBoolean("fora", false)
+    val borraFoto = priv.optBoolean("foto", false)
     fun privado(chave: String) = priv.optBoolean(chave, false)
 }
 

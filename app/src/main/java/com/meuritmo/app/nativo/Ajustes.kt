@@ -51,6 +51,7 @@ internal interface Sistema {
     fun categoriasDeNotificacao()
     fun notificacoesAoVivo()
     fun baixarBackup()
+    fun baixarTexto(nome: String, texto: String)
     fun restaurarBackup()
     fun mudarIdioma(codigo: String)
     fun tamanhoDosArquivos(): Long
@@ -196,6 +197,16 @@ private fun Personalizacao(registros: Registros, mudarEstado: ((JSONObject) -> U
     Opcoes(listOf("0" to t("Manter a barra visível"), "1" to t("Esconder ao descer, mostrar ao subir")), if (prefs.escondeBarra) "1" else "0") { v ->
         mudarEstado { it.put("navEsconde", v.toInt()) }
     }
+    Secao(t("Gestos"))
+    Chave(t("Deslizar para voltar"), t("Deslize para a direita nas telas internas."), prefs.gestoVoltar, RoundedCornerShape(20.dp)) { ligado ->
+        mudarGrupo(mudarEstado, "visual", "gesto", ligado)
+    }
+    Secao(t("Atualização dos widgets"))
+    val intervalo = registros.estado.opt("motorWidgets")?.toString()?.toIntOrNull()?.takeIf { it == 30 || it == 60 || it == 300 } ?: 30
+    Opcoes(listOf("30" to t("A cada 30 segundos"), "60" to t("A cada 1 minuto"), "300" to t("A cada 5 minutos")), intervalo.toString()) { v ->
+        mudarEstado { it.put("motorWidgets", v.toInt()) }
+    }
+    Paragrafo(t("O Resumo atualiza os cartões quando entra dado novo, no intervalo escolhido. Se nenhum dado novo entrou, a atualização para e só volta quando entrar algo novo."))
 }
 
 @Composable
@@ -451,6 +462,7 @@ private fun Privacidade(registros: Registros, mudarEstado: ((JSONObject) -> Unit
     val opcoes = listOf(
         Triple("num", "Borrar números no Início", "Segure o cartão para ver"),
         Triple("nome", "Não mostrar meu nome", "Nas saudações e falas do Broto"),
+        Triple("foto", "Borrar foto do perfil", "A foto fica irreconhecível"),
         Triple("fora", "Borrar ao trocar de app", "Esconde a tela quando você sai")
     )
     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -458,6 +470,17 @@ private fun Privacidade(registros: Registros, mudarEstado: ((JSONObject) -> Unit
             Chave(t(titulo), t(descricao), prefs.privado(chave), cantoDeGrupo(i, opcoes.size, 20.dp, 4.dp)) { mudarGrupo(mudarEstado, "priv", chave, it) }
         }
     }
+    var confirmar by remember { mutableStateOf(false) }
+    var apagado by remember { mutableStateOf(false) }
+    Espaco()
+    BotaoTonal(if (apagado) t("Histórico apagado") else if (confirmar) t("Toque de novo para apagar") else t("Apagar histórico de importações"), Modifier.fillMaxWidth()) {
+        if (!confirmar) confirmar = true
+        else {
+            mudarEstado { it.remove("implog") }
+            apagado = true
+        }
+    }
+    Texto(t("Os dados importados continuam"), Letra.nota, cores.suave, Modifier.padding(start = 4.dp, top = 4.dp))
     Secao(t("Bom saber"))
     Aviso(t("Ocultar só esconde os cartões. Os dados continuam no arquivo, sem proteção por senha."))
     Espaco()
@@ -677,7 +700,16 @@ private fun Armazenamento(registros: Registros, dados: DadosNativos?, sistema: S
     }
     Secao(t("Registros por medida"))
     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        val todas = medidas + listOf("Noites de sono com detalhes" to registros.diasComNoite.size, "Treinos" to registros.treinos.size)
+        val datasExame = (0 until registros.exames.length()).mapNotNull { registros.exames.optJSONArray(it)?.optString(0) }.filter { it.isNotEmpty() }.toSet().size
+        val todas = medidas + listOf(
+            "Noites de sono com detalhes" to registros.diasComNoite.size,
+            "Dias com batimentos ao longo do dia" to registros.diasComHrday(),
+            "Treinos" to registros.treinos.size,
+            "Datas de exames" to datasExame,
+            "Resultados de exames" to registros.exames.length(),
+            "Eletrocardiogramas" to registros.ecgs().size,
+            "Vacinas" to vacinas(registros).size
+        ).filter { it.second > 0 }
         todas.forEachIndexed { i, (nome, n) ->
             Row(Modifier.fillMaxWidth().clip(cantoDeGrupo(i, todas.size, 20.dp, 4.dp)).background(cores.cartao).padding(horizontal = 16.dp, vertical = 12.dp)) {
                 Texto(t(nome), modifier = Modifier.weight(1f))
@@ -734,6 +766,7 @@ private fun Notificacoes(registros: Registros, sistema: Sistema, mudarEstado: ((
     val saude = listOf(
         listOf("bebidas", "Água e bebidas", "Até bater a meta do dia"),
         listOf("atencao", "Atenção plena", "Uma pausa por dia"),
+        listOf("ciclo", "Lembretes do ciclo", "O calendário de ciclo ainda não faz parte do Meu Ritmo, então este aviso não dispara. A preferência fica só neste aparelho."),
         listOf("remedios", "Medicamentos", "Nenhum horário de remédio."),
         listOf("consultas", "Consultas", "Nenhuma com lembrete")
     )
@@ -753,7 +786,7 @@ private fun Notificacoes(registros: Registros, sistema: Sistema, mudarEstado: ((
                 val forma = cantoDeGrupo(i, itens.size, 20.dp, 4.dp)
                 Column(Modifier.clip(forma).background(cores.cartao)) {
                     Chave(t(titulo), t(descricao), ajustes.optBoolean(chave), RoundedCornerShape(4.dp)) { v -> salvar(copia().put(chave, v)) }
-                    if (ajustes.optBoolean(chave) && chave != "backup") Row(
+                    if (ajustes.optBoolean(chave) && chave != "backup" && chave != "ciclo") Row(
                         Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
                         horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically
                     ) {

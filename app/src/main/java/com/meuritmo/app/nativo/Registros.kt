@@ -13,7 +13,8 @@ internal class Registros(
     val imp: JSONObject,
     val extra: JSONObject,
     val estado: JSONObject,
-    val exames: JSONArray = JSONArray()
+    val exames: JSONArray = JSONArray(),
+    val hc: JSONObject = JSONObject()
 ) {
     val perfil: JSONObject = estado.optJSONObject("perfil") ?: JSONObject()
     val prefs = Preferencias(estado)
@@ -42,7 +43,89 @@ internal class Registros(
                 }
             }
         }
+        if (chave == "weight") estado.optJSONObject("pesos")?.let { pesos ->
+            pesos.keys().forEach { d ->
+                val v = pesos.optDouble(d, Double.NaN)
+                if (!v.isNaN() && !apagado(d)) mapa[d] = v
+            }
+        }
         mapa
+    }
+
+    fun numero(grupo: String, dia: String): Double? {
+        if (apagado(dia)) return null
+        val bruto = imp.optJSONObject(grupo)?.opt(dia) ?: return null
+        val v = when (bruto) {
+            is Number -> bruto.toDouble()
+            is String -> bruto.replace(',', '.').toDoubleOrNull()
+            else -> null
+        }
+        return v?.takeIf { it.isFinite() }
+    }
+
+    fun hora(dia: String): JSONObject? = if (apagado(dia)) null else imp.optJSONObject("hora")?.optJSONObject(dia)
+
+    fun numerosDaHora(dia: String, campo: String): List<Double>? {
+        val lista = hora(dia)?.optJSONArray(campo) ?: return null
+        return (0 until lista.length()).map { lista.optDouble(it, 0.0) }
+    }
+
+    fun referencia(dia: String): Pair<Int, Int>? {
+        val bruto = if (apagado(dia)) null else imp.optJSONObject("ref")?.optJSONArray(dia)
+        if (bruto == null || bruto.length() < 1) return null
+        return bruto.optInt(0) to bruto.optInt(1, 194)
+    }
+
+    fun leiturasDoDia(dia: String): Pair<String, List<Pair<Int, Int>>>? {
+        val bruto = if (apagado(dia)) null else imp.optJSONObject("leit")?.optJSONArray(dia)
+        if (bruto == null) return null
+        val fonte = bruto.optString(0)
+        val lista = bruto.optJSONArray(1) ?: return null
+        val itens = (0 until lista.length()).mapNotNull { i ->
+            val par = lista.optJSONArray(i) ?: return@mapNotNull null
+            par.optInt(0) to par.optInt(1)
+        }
+        return fonte to itens
+    }
+
+    fun gps(chave: String): List<Pair<Double, Double>> {
+        val lista = imp.optJSONObject("gps")?.optJSONArray(chave) ?: return emptyList()
+        return (0 until lista.length()).mapNotNull { i ->
+            val p = lista.optJSONArray(i) ?: return@mapNotNull null
+            if (p.length() < 2) null else p.optDouble(0) to p.optDouble(1)
+        }
+    }
+
+    fun diasComHrday(): Int = extra.optJSONObject("hrday")?.keys()?.asSequence()?.count { !apagado(it) } ?: 0
+
+    fun ecgs(): List<Pair<String, String>> {
+        val lista = imp.optJSONArray("ecg") ?: return emptyList()
+        return (0 until lista.length()).mapNotNull { i ->
+            val item = lista.optJSONArray(i) ?: return@mapNotNull null
+            val dia = item.optString(0)
+            if (dia.isEmpty() || apagado(dia)) null else dia to item.optString(1)
+        }.sortedBy { it.first }
+    }
+
+    fun tracoEcg(dia: String): JSONObject? = if (apagado(dia)) null else imp.optJSONObject("ecgt")?.optJSONObject(dia)
+
+    fun itensHc(medida: String): List<Pair<String, Any>> {
+        val lista = hc.optJSONObject(medida)?.optJSONArray("itens") ?: return emptyList()
+        return (0 until lista.length()).mapNotNull { i ->
+            val par = lista.optJSONArray(i) ?: return@mapNotNull null
+            val quando = par.optString(0)
+            if (quando.isEmpty()) null else quando to (par.opt(1) ?: "")
+        }.sortedBy { it.first }
+    }
+
+    fun quantosHc(medida: String): Int {
+        val grupo = hc.optJSONObject(medida) ?: return itensHc(medida).size
+        return maxOf(grupo.optInt("n", 0), itensHc(medida).size)
+    }
+
+    fun pesoManual(dia: String): Double? {
+        val v = estado.optJSONObject("pesos")?.optDouble(dia, Double.NaN) ?: return null
+        return v.takeIf { it.isFinite() }
     }
 
     fun valor(chave: String, dia: String): Double? = serie(chave)[dia]
@@ -141,10 +224,30 @@ internal class Registros(
         val todos = extra.optJSONArray("w") ?: JSONArray()
         val gravados = (0 until todos.length()).mapNotNull { todos.optJSONArray(it) }.filter { !apagado(it.optString(0)) }
         montarTreinos(gravados, estado.optJSONObject("treinoCfg") ?: JSONObject(), extra.optJSONArray("base"))
+            .map { estimarPelaRota(it) }
             .sortedByDescending { DadosNativos.chaveTreino(it) }
     }
 
     fun treinosDoDia(dia: String) = treinos.filter { it.optString(0) == dia }
+
+    /** Se o treino não traz distância e há rota GPS, estima os km como o HTML. */
+    private fun estimarPelaRota(treino: JSONArray): JSONArray {
+        val meta = treino.optJSONObject(5) ?: return treino
+        if (meta.optDouble("km", 0.0) > 0) return treino
+        val pontos = gps(treino.optString(0) + " " + meta.optString("at"))
+        if (pontos.size < 2) return treino
+        fun rad(g: Double) = g * Math.PI / 180.0
+        var total = 0.0
+        for (i in 1 until pontos.size) {
+            val (a, b) = pontos[i - 1]
+            val (c, d) = pontos[i]
+            val h = kotlin.math.sin(rad(c - a) / 2).let { it * it } +
+                kotlin.math.cos(rad(a)) * kotlin.math.cos(rad(c)) * kotlin.math.sin(rad(d - b) / 2).let { it * it }
+            total += 12742 * kotlin.math.asin(kotlin.math.sqrt(h))
+        }
+        val novo = JSONObject(meta.toString()).put("km", Math.round(total * 100) / 100.0).put("est", true)
+        return JSONArray().put(treino.opt(0)).put(treino.opt(1)).put(treino.opt(2)).put(treino.opt(3)).put(treino.opt(4)).put(novo)
+    }
 
     fun cochilos(dia: String): List<Pair<Int, Int>> {
         if (apagado(dia)) return emptyList()

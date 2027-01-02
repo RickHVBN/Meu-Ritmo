@@ -37,7 +37,9 @@ private val iconeDoWidget = mapOf(
     "hr" to Simbolos.SONO, "spo2" to Simbolos.WATER_DROP, "exame" to Simbolos.AGENDA,
     "passos" to Simbolos.CAMINHADA, "agua" to Simbolos.WATER_DROP, "km" to Simbolos.TENDENCIA,
     "kcal" to Simbolos.CHAMA, "min" to Simbolos.TIMER, "rep" to Simbolos.FAVORITE,
-    "regul" to Simbolos.SCHEDULE, "seq" to Simbolos.ESTRELA
+    "regul" to Simbolos.SCHEDULE, "seq" to Simbolos.ESTRELA,
+    "hc-sinais" to Simbolos.MONITOR_HEART, "hc-corpo" to Simbolos.PESSOA, "hc-mov" to Simbolos.CORRIDA,
+    "hc-nutri" to Simbolos.MACA, "hc-mente" to Simbolos.SELF_IMPROVEMENT, "hc-ciclo" to Simbolos.FAVORITE
 )
 
 private fun gravarWidgets(mudarEstado: ((JSONObject) -> Unit) -> Unit, lista: List<Pair<String, String>>) = mudarEstado { estado ->

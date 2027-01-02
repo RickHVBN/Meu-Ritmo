@@ -61,6 +61,7 @@ internal fun TelaSono(registros: Registros, dia: String, mudarDia: (String) -> U
         Inteira {
             Titulo(t("Sono"))
             SeletorDia(dia, registros.diasNavegaveis, mudarDia)
+            BotaoTonal(t("Ver histórico do sono"), Modifier.fillMaxWidth().padding(bottom = 8.dp)) { ir("historico/sleep") }
         }
         Bloco {
             if (noite == null && horas == null) {
@@ -83,7 +84,7 @@ internal fun TelaSono(registros: Registros, dia: String, mudarDia: (String) -> U
         }
         Cochilos(registros, dia, mudarEstado)
         if (nota != null) Fatores(nota)
-        if (noite != null) CartaoDasFases(registros, dia, noite)
+        if (noite != null) CartaoDasFases(registros, dia, noite, ir)
         if (noite != null) CartoesDaNoite(registros, dia, noite)
         Orientacao(registros, dia)
         SonoDaSemana(registros, dia)
@@ -278,10 +279,10 @@ private fun Fator(titulo: String, valor: String, unidade: String, pontos: Double
 }
 
 @Composable
-private fun CartaoDasFases(registros: Registros, dia: String, noite: Noite) {
+private fun CartaoDasFases(registros: Registros, dia: String, noite: Noite, ir: (String) -> Unit) {
     val cores = LocalCores.current
     val x = registros.calc.fases(dia)
-    Cartao {
+    Cartao(abrir = if (x != null) ({ ir("fases") }) else null) {
         Texto(t("Fases do sono"), Letra.cartao)
         if (x == null) {
             Paragrafo(t("Esta noite não tem fases registradas."))
@@ -510,6 +511,12 @@ internal fun TelaRegularidade(registros: Registros, dia: String, voltar: () -> U
                             ) {
                                 if (n != null) {
                                     fun x(v: Int) = (v - menor).toFloat() / (maior - menor) * size.width
+                                    val anterior = g.noites.lastOrNull { it.first < d }
+                                    if (anterior != null) {
+                                        val inicio = maxOf(anterior.second, n.second)
+                                        val fim = minOf(anterior.third, n.third)
+                                        if (fim > inicio) drawRect(cores.primario.copy(alpha = 0.18f), Offset(x(inicio), 0f), Size(x(fim) - x(inicio), size.height))
+                                    }
                                     drawRoundRect(cores.primario, Offset(x(n.second), 0f), Size(x(n.third) - x(n.second), size.height), androidx.compose.ui.geometry.CornerRadius(size.height / 2))
                                 }
                             }
@@ -520,7 +527,7 @@ internal fun TelaRegularidade(registros: Registros, dia: String, voltar: () -> U
                     Texto(relogio(menor - 720), Letra.nota, cores.suave)
                     Texto(relogio(maior - 720), Letra.nota, cores.suave)
                 }
-                Texto(t("%d de 7 noites consideradas; cochilos não entram nos horários.", g.noites.size), Letra.apoio, cores.suave, Modifier.padding(top = 10.dp))
+                Texto(t("A faixa clara mostra o período em que uma noite coincidiu com a anterior. %d de 7 noites consideradas; cochilos não entram nos horários.", g.noites.size), Letra.apoio, cores.suave, Modifier.padding(top = 10.dp))
             }
             Cartao {
                 fun media(l: List<Int>) = (l.average()).roundToInt()

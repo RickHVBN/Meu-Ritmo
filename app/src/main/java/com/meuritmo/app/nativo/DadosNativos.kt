@@ -178,7 +178,7 @@ class DadosNativos(context: Context) {
         mudarEstado { estado ->
             val agua = estado.optJSONObject("agua") ?: JSONObject().put("meta", 2000).put("d", JSONObject())
             val dias = agua.optJSONObject("d") ?: JSONObject()
-            val total = maxOf(dias.optInt(dia, 0), jaNaNowBar) + ml
+            val total = (maxOf(dias.optInt(dia, 0), jaNaNowBar) + ml).coerceAtLeast(0)
             dias.put(dia, total)
             agua.put("d", dias)
             estado.put("agua", agua)
