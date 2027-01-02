@@ -15,7 +15,9 @@ private fun junta(grupo: List<JSONArray>): JSONArray {
     val a = grupo.sortedBy(::minutoDeInicio)
     val batimentos = JSONArray()
     a.forEach { w -> w.optJSONObject(5)?.optJSONArray("hr")?.let { hr -> for (i in 0 until hr.length()) batimentos.put(hr.get(i)) } }
-    val meta = JSONObject().put("at", a.first().optJSONObject(5)?.optString("at").orEmpty()).put("km", 0).put("hr", batimentos)
+    val partes = JSONArray()
+    a.forEach { partes.put(it) }
+    val meta = JSONObject().put("at", a.first().optJSONObject(5)?.optString("at").orEmpty()).put("km", 0).put("hr", batimentos).put("parts", partes)
     return JSONArray().put(a.first().optString(0)).put("Academia").put(a.sumOf { it.optDouble(2, 0.0) })
         .put(a.sumOf { it.optDouble(3, 0.0) }).put(a.first().optString(4)).put(meta)
 }

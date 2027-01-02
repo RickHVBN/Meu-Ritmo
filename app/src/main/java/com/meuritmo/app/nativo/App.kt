@@ -5,6 +5,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -40,6 +41,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
@@ -51,7 +53,7 @@ private val areas = listOf("ativ", "sono", "vitais", "mente", "nutri")
 private val abasDaBarra = listOf("home", "trend", "conq", "perfil", "cfg")
 
 private fun lerRegistros(dados: DadosNativos) =
-    Registros(dados.objetoParaLeitura("imp"), dados.objetoParaLeitura("extra"), dados.estado(), dados.lista("exames"))
+    Registros(dados.objetoParaLeitura("imp"), dados.objetoParaLeitura("extra"), dados.estado(), dados.lista("exames"), dados.objetoParaLeitura("hc-outros"))
 
 @Composable
 internal fun TelaNativa(
@@ -66,6 +68,14 @@ internal fun TelaNativa(
     Unidades.energia = prefs.energia
 
     val contexto = LocalContext.current
+    var erro by remember { mutableStateOf(com.meuritmo.app.RegistroErro.ler(contexto)) }
+    val intervalo = registros.estado.opt("motorWidgets")?.toString()?.toIntOrNull()?.takeIf { it == 30 || it == 60 || it == 300 } ?: 30
+    androidx.compose.runtime.LaunchedEffect(intervalo) {
+        while (true) {
+            kotlinx.coroutines.delay(intervalo * 1000L)
+            aoAtualizar()
+        }
+    }
     val movimentoDoSistema = remember(versao) { Settings.Global.getFloat(contexto.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) != 0f }
     val ligada = when (prefs.animacoes) {
         "on" -> true
@@ -90,7 +100,16 @@ internal fun TelaNativa(
         LocalBrotoAnima provides (ligada && prefs.brotoAnima && !pausado),
         LocalDensity provides ampliada
     ) {
-        if (pausado && prefs.borraFora) Box(Modifier.fillMaxSize().background(cores.fundo))
+        if (erro.isNotEmpty()) Column(Modifier.fillMaxSize().background(cores.fundo).padding(24.dp)) {
+            Texto(t("O app fechou por um erro"), Letra.titulo)
+            Texto(t("Este é o registro do último erro. Ele fica só neste aparelho."), Letra.apoio, cores.suave, Modifier.padding(vertical = 8.dp))
+            Texto(erro, Letra.nota, modifier = Modifier.weight(1f))
+            BotaoTonal(t("Continuar"), Modifier.fillMaxWidth(), preenchido = true) {
+                com.meuritmo.app.RegistroErro.limpar(contexto)
+                erro = ""
+            }
+        }
+        else if (pausado && prefs.borraFora) Box(Modifier.fillMaxSize().background(cores.fundo))
         else AberturaNativa(dados, registros, sistema, aoAtualizar) {
             Navegacao(dados, registros, aviso, sistema, aoAtualizar, somarAgua, lendoSaude)
         }
@@ -117,6 +136,8 @@ private fun Navegacao(
     }
     var todoPeriodo by rememberSaveable { mutableStateOf(true) }
     var atividade by rememberSaveable { mutableStateOf("") }
+    var analise by rememberSaveable { mutableStateOf(false) }
+    var ano by rememberSaveable { mutableStateOf("Todos") }
     var barraVisivel by remember { mutableStateOf(true) }
     val sessaoBroto = remember { SessaoBroto() }
     val sub = pilha.split('>').last()
@@ -175,8 +196,11 @@ private fun Navegacao(
 
     BackHandler(enabled = pilha.isNotEmpty() || treinosAbertos || area.isNotEmpty() || aba != "home") { voltar() }
 
-    val treinos = remember(registros, dia, todoPeriodo, atividade) {
-        registros.treinos.filter { (todoPeriodo || it.optString(0) == dia) && (atividade.isEmpty() || it.optString(1) == atividade) }
+    val treinos = remember(registros, dia, todoPeriodo, atividade, ano) {
+        registros.treinos.filter {
+            val noAno = ano == "Todos" || it.optString(0).startsWith(ano)
+            noAno && (todoPeriodo || it.optString(0) == dia) && (atividade.isEmpty() || it.optString(1) == atividade)
+        }
     }
     val rolagemDaBarra = remember {
         object : NestedScrollConnection {
@@ -216,7 +240,15 @@ private fun Navegacao(
                 Box(
                     Modifier.fillMaxSize().background(cores.fundo)
                         .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
-                        .nestedScroll(rolagemDaBarra),
+                        .nestedScroll(rolagemDaBarra)
+                        .pointerInput(prefs.gestoVoltar, pilha, area, treinosAbertos) {
+                            if (!prefs.gestoVoltar) return@pointerInput
+                            var andou = 0f
+                            detectHorizontalDragGestures(
+                                onDragEnd = { if (andou > 80f && (pilha.isNotEmpty() || treinosAbertos || area.isNotEmpty() || aba != "home")) voltar(); andou = 0f },
+                                onHorizontalDrag = { _, delta -> andou += delta }
+                            )
+                        },
                     contentAlignment = Alignment.TopCenter
                 ) {
                     key(idioma, aba, area, treinosAbertos, sub) {
@@ -232,16 +264,17 @@ private fun Navegacao(
                                     else TelaDaAba(
                                         aba, area, registros, sistema, dia, { dia = it }, treinosAbertos,
                                         { if (it) abrirTreinos() else treinosAbertos = false }, todoPeriodo, { todoPeriodo = it },
-                                        atividade, { atividade = it }, treinos.size, colunasDoInicio, ::ir, somarAgua, mudarEstado, dados
+                                        atividade, { atividade = it }, treinos.size, colunasDoInicio, ::ir, somarAgua, mudarEstado, dados,
+                                        analise, { analise = it }, ano, { ano = it }
                                     )
                                     if (aviso.isNotEmpty() && !lendoSaude && sub != "cfg/conexao") Texto(aviso, Letra.nota, cores.suave, Modifier.padding(start = 4.dp, top = 8.dp), linhas = 3)
                                 }
                             }
-                            if (area == "ativ" && treinosAbertos && sub.isEmpty()) itemsIndexed(treinos) { i, treino ->
+                            if (area == "ativ" && treinosAbertos && !analise && sub.isEmpty()) itemsIndexed(treinos) { i, treino ->
                                 val mes = treino.optString(0).take(7)
                                 val primeiro = i == 0 || treinos[i - 1].optString(0).take(7) != mes
                                 val ultimo = i == treinos.lastIndex || treinos[i + 1].optString(0).take(7) != mes
-                                LinhaDeTreino(treino, if (primeiro) mesAno(treino.optString(0)) else null, primeiro, ultimo)
+                                LinhaDeTreino(treino, if (primeiro) mesAno(treino.optString(0)) else null, primeiro, ultimo) { ir("treino/${chaveDoTreino(treino)}") }
                             }
                         }
                     }
@@ -277,13 +310,27 @@ private fun SubTela(
         sub == "pessoais" -> TelaPessoais(registros, dados, sistema, voltar, mudarEstado, aoAtualizar)
         sub == "conquistas" -> TelaConquistas(registros, voltar)
         sub == "saude" -> TelaSaude(registros, voltar, mudarEstado)
-        sub == "exames" -> TelaExames(registros, dados, voltar, aoAtualizar)
+        sub == "exames" -> Colunas {
+            Inteira { Voltar(voltar = voltar); Titulo(t("Exames")) }
+            ListaDeExames(registros, dados, ir, aoAtualizar)
+        }
+        sub.startsWith("exame/") -> TelaCategoriaDeExame(registros, sub.removePrefix("exame/"), voltar)
+        sub == "vacinas" -> TelaVacinas(registros, voltar)
         sub == "pai" -> TelaPai(registros, dia, mudarDia, voltar)
         sub == "respiracao" -> TelaRespiracao(registros, dia, mudarDia, voltar)
         sub == "regularidade" -> TelaRegularidade(registros, dia, voltar)
-        sub == "energia" -> TelaEnergia(registros, dia, mudarDia, voltar)
-        sub == "carga" -> TelaCarga(registros, dia, mudarDia, voltar)
-        sub == "estresse" -> TelaEstresse(registros, dia, mudarDia, voltar)
+        sub == "fases" -> TelaFasesDoSono(registros, dia, voltar)
+        sub == "energia" -> TelaEnergia(registros, dia, mudarDia, voltar, ir)
+        sub == "carga" -> TelaCarga(registros, dia, mudarDia, voltar, ir)
+        sub == "estresse" -> TelaEstresse(registros, dia, mudarDia, voltar, ir)
+        sub == "fc" -> TelaFrequencia(registros, dia, mudarDia, voltar, ir)
+        sub == "weight" -> TelaComposicao(registros, dia, mudarDia, voltar, ir, mudarEstado)
+        sub == "semana" -> TelaSemana(registros, voltar)
+        sub == "padroes" -> TelaPadroes(registros, voltar)
+        sub.startsWith("medida/") -> TelaMedida(registros, sub.removePrefix("medida/"), dia, mudarDia, voltar, ir)
+        sub.startsWith("historico/") -> TelaHistorico(registros, sub.removePrefix("historico/"), mudarDia, voltar)
+        sub.startsWith("treino/") -> TelaTreino(registros, sub.removePrefix("treino/"), voltar, mudarEstado)
+        sub.startsWith("hc-") -> TelaDaConexao(registros, sub, voltar)
         sub == "mente/humor" -> TelaHumor(registros, dia, voltar, ir, mudarEstado)
         sub == "mente/resp" -> TelaExercicios(registros, dia, voltar, ir, mudarEstado)
         sub == "mente/livre" -> TelaRitmoLivre(registros, voltar, ir, mudarEstado)
@@ -299,18 +346,19 @@ private fun TelaDaAba(
     treinosAbertos: Boolean, abrirTreinos: (Boolean) -> Unit, todoPeriodo: Boolean, mudarPeriodo: (Boolean) -> Unit,
     atividade: String, mudarAtividade: (String) -> Unit, quantosTreinos: Int, colunasDoInicio: Int,
     ir: (String) -> Unit, somarAgua: (Int) -> Unit, mudarEstado: ((JSONObject) -> Unit) -> Unit,
-    dados: DadosNativos
+    dados: DadosNativos, analise: Boolean = false, mudarAnalise: (Boolean) -> Unit = {},
+    ano: String = "Todos", mudarAno: (String) -> Unit = {}
 ) {
     if (area.isNotEmpty() || aba == "home") Areas(area.ifEmpty { null }) { ir(it) }
     when {
-        area == "ativ" -> Atividade(registros, dia, mudarDia, treinosAbertos, abrirTreinos, todoPeriodo, mudarPeriodo, atividade, mudarAtividade, quantosTreinos, ir)
+        area == "ativ" -> Atividade(registros, dia, mudarDia, treinosAbertos, abrirTreinos, todoPeriodo, mudarPeriodo, atividade, mudarAtividade, quantosTreinos, ir, analise, mudarAnalise, ano, mudarAno, mudarEstado)
         area == "sono" -> TelaSono(registros, dia, mudarDia, ir, mudarEstado)
         area == "vitais" -> Vitais(registros, dia, mudarDia, ir)
         area == "mente" -> Mente(registros, dia, mudarDia, ir, mudarEstado)
         area == "nutri" -> Nutricao(registros, dia, somarAgua, mudarEstado, ir)
         aba == "perfil" -> Perfil(registros, dados, ir)
         aba == "cfg" -> Ajustes(ir)
-        aba == "trend" -> TelaTendencias(registros)
+        aba == "trend" -> TelaTendencias(registros, ir)
         aba == "conq" -> TelaMetas(registros, dia, mudarDia) { ir("cfg/metas") }
         else -> Resumo(registros, colunasDoInicio, ir, { ir("widgets") }) { ir("broto") }
     }

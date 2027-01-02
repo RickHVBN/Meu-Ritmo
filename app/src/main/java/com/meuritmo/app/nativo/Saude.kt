@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -78,6 +79,31 @@ internal fun CartaoDoPai(registros: Registros, dia: String, abrir: () -> Unit) {
 @Composable
 internal fun TelaPai(registros: Registros, dia: String, mudarDia: (String) -> Unit, voltar: () -> Unit) {
     val cores = LocalCores.current
+    val contexto = androidx.compose.ui.platform.LocalContext.current
+    val prefsPai = remember { contexto.getSharedPreferences("nativo", android.content.Context.MODE_PRIVATE) }
+    var slides by remember { mutableStateOf(!prefsPai.getBoolean("paiVisto", false)) }
+    var passo by remember { mutableIntStateOf(0) }
+    val textos = listOf(
+        "Como ganhar PAI?" to "Qualquer coisa que sobe a frequência conta: corrida, bike, escada, brincadeira, faxina. Não é só passo contado.",
+        "A meta cabe em 7 dias" to "A referência é 100 em 7 dias. Dá para ir aos poucos ou em duas sessões mais fortes. Não precisa treinar todo dia.",
+        "O que expira" to "Toda manhã, o que foi ganho 7 dias atrás sai da conta. Por isso o número de hoje pode ser menor que o de ontem.",
+        "A conta é sua" to "Entram idade, sexo, repouso e máxima. A mesma corrida não vale igual para outra pessoa. Com a semana já alta, o mesmo esforço soma menos. O teto é 75 por dia.",
+        "O que dá para afirmar" to "Na NTNU, cerca de 100 PAI em 7 dias se associou a menor risco cardiovascular nos estudos deles. A fórmula oficial não é pública. Este número é uma estimativa do app e não promete anos de vida."
+    )
+    if (slides) androidx.compose.material3.AlertDialog(
+        onDismissRequest = { slides = false; prefsPai.edit().putBoolean("paiVisto", true).apply() },
+        title = { Texto(t(textos[passo].first), Letra.cartao) },
+        text = { Texto(t(textos[passo].second)) },
+        confirmButton = {
+            androidx.compose.material3.TextButton(onClick = {
+                if (passo < textos.lastIndex) passo++
+                else { slides = false; prefsPai.edit().putBoolean("paiVisto", true).apply() }
+            }) { Texto(t(if (passo < textos.lastIndex) "Continuar" else "Entendi"), Letra.botao, cores.primario) }
+        },
+        dismissButton = {
+            if (passo > 0) androidx.compose.material3.TextButton(onClick = { passo-- }) { Texto(t("Voltar"), Letra.botao, cores.primario) }
+        }
+    )
     val calc = registros.calc
     val s = calc.pai(dia)
     val (repouso, maxima) = calc.basesDoPai(dia)
@@ -377,7 +403,7 @@ private val explicaFator = mapOf(
 )
 
 @Composable
-internal fun TelaEnergia(registros: Registros, dia: String, mudarDia: (String) -> Unit, voltar: () -> Unit) {
+internal fun TelaEnergia(registros: Registros, dia: String, mudarDia: (String) -> Unit, voltar: () -> Unit, ir: (String) -> Unit = {}) {
     val cores = LocalCores.current
     val energia = registros.calc.energia
     val v = energia[dia]
@@ -390,6 +416,7 @@ internal fun TelaEnergia(registros: Registros, dia: String, mudarDia: (String) -
             Voltar(voltar = voltar)
             Titulo(t("Energia estimada"))
             SeletorDia(dia, registros.diasNavegaveis, mudarDia)
+            BotaoHistorico { ir("historico/energy") }
         }
         Bloco {
             if (v != null && fatores != null) {
@@ -516,7 +543,7 @@ private fun Selo(rotulo: String, valor: String) {
 }
 
 @Composable
-internal fun TelaCarga(registros: Registros, dia: String, mudarDia: (String) -> Unit, voltar: () -> Unit) {
+internal fun TelaCarga(registros: Registros, dia: String, mudarDia: (String) -> Unit, voltar: () -> Unit, ir: (String) -> Unit = {}) {
     val cores = LocalCores.current
     val x = registros.calc.carga(dia)
     val v = registros.valor("load", dia)
@@ -533,6 +560,7 @@ internal fun TelaCarga(registros: Registros, dia: String, mudarDia: (String) -> 
             Voltar(voltar = voltar)
             Titulo(t("Carga de cardio"))
             SeletorDia(dia, registros.diasNavegaveis, mudarDia)
+            BotaoHistorico { ir("historico/load") }
         }
         if (registros.serie("load").isEmpty()) Aviso(t("Não há registro de carga. A Conexão Saúde não entrega essa nota; ela vem dos batimentos importados de um arquivo no Meu Ritmo."))
         else Cartao(forma = RoundedCornerShape(32.dp)) {
@@ -560,6 +588,13 @@ internal fun TelaCarga(registros: Registros, dia: String, mudarDia: (String) -> 
                 Linha2(t("Últimos 7 dias"), num(x.semana))
                 Linha2(t("Média semanal (28 dias)"), num(x.normal))
             }
+        }
+        val semBatimentos = v == null && ((registros.valor("min", dia) ?: 0.0) > 0 || (registros.valor("kcal", dia) ?: 0.0) > 0)
+        if (semBatimentos) Cartao {
+            Texto(t("Sem batimentos úteis"), Letra.cartao)
+            Linha2(t("Minutos ativos"), num(registros.valor("min", dia)))
+            Linha2(t("Calorias ativas"), "${num(Unidades.kcal(registros.valor("kcal", dia)))} ${Unidades.uKcal}")
+            Paragrafo(t("Alternativa de baixa confiança, sem pontuação."))
         }
         Cartao {
             val dias = seteDias(dia)
@@ -609,6 +644,9 @@ internal fun TelaCarga(registros: Registros, dia: String, mudarDia: (String) -> 
                     Linha2(t("FC máxima usada"), "${it.second} bpm")
                 }
                 Paragrafo(t("A carga usa o TRIMP de Banister: minutos × reserva × 0,64 × e^(1,92 × reserva). Para mulheres, 0,86 e 1,67."))
+                Paragrafo(t("A reserva é (FC − repouso) ÷ (máxima − repouso). Em dia com treino, contam os batimentos dos treinos; sem treino, só os com 40% ou mais da reserva."))
+                Paragrafo(t("Repouso: mediana, em 30 dias, dos 5% mais baixos do sono. Máxima: a maior FC medida (repetida em 5 minutos), se chegar a 90% da estimativa por idade."))
+                Paragrafo(t("São critérios deste app. A comparação entre 7 e 28 dias não prevê lesão."))
             }
         }
     }
@@ -638,7 +676,7 @@ internal fun CartaoDoEstresse(registros: Registros, dia: String, abrir: (() -> U
 }
 
 @Composable
-internal fun TelaEstresse(registros: Registros, dia: String, mudarDia: (String) -> Unit, voltar: () -> Unit) {
+internal fun TelaEstresse(registros: Registros, dia: String, mudarDia: (String) -> Unit, voltar: () -> Unit, ir: (String) -> Unit = {}) {
     val cores = LocalCores.current
     var periodo by rememberSaveable { mutableStateOf(30) }
     val serie = registros.serie("stress")
@@ -647,6 +685,7 @@ internal fun TelaEstresse(registros: Registros, dia: String, mudarDia: (String) 
             Voltar(voltar = voltar)
             Titulo(t("Estresse"))
             SeletorDia(dia, registros.diasNavegaveis, mudarDia)
+            BotaoHistorico { ir("historico/stress") }
         }
         CartaoDoEstresse(registros, dia)
         Bloco {

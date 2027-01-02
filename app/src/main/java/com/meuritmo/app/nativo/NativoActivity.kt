@@ -31,6 +31,8 @@ class NativoActivity : ComponentActivity() {
     private lateinit var dados: DadosNativos
     private lateinit var pedirSaude: ActivityResultLauncher<Set<String>>
     private lateinit var criarCopia: ActivityResultLauncher<String>
+    private lateinit var criarTexto: ActivityResultLauncher<String>
+    private var textoParaSalvar = ""
     private lateinit var abrirCopia: ActivityResultLauncher<Array<String>>
     private lateinit var pedirAviso: ActivityResultLauncher<String>
     private lateinit var escolherArquivo: ActivityResultLauncher<Array<String>>
@@ -62,7 +64,7 @@ class NativoActivity : ComponentActivity() {
         override fun lembretes(): JSONObject = try { JSONObject(Lembretes.estadoDoApp(this@NativoActivity)) } catch (_: Exception) { JSONObject() }
 
         override fun salvarLembretes(ajustes: JSONObject) {
-            val liga = listOf("bebidas", "atencao", "backup", "remedios", "consultas").any { ajustes.optBoolean(it) }
+            val liga = listOf("bebidas", "atencao", "backup", "ciclo", "remedios", "consultas").any { ajustes.optBoolean(it) }
             if (liga && Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
                 pedirAviso.launch(Manifest.permission.POST_NOTIFICATIONS)
             Lembretes.salvarDoApp(this@NativoActivity, ajustes.toString())
@@ -83,6 +85,10 @@ class NativoActivity : ComponentActivity() {
         }
 
         override fun baixarBackup() = criarCopia.launch("meu-ritmo-backup.json")
+        override fun baixarTexto(nome: String, texto: String) {
+            textoParaSalvar = texto
+            criarTexto.launch(nome)
+        }
         override fun restaurarBackup() = abrirCopia.launch(arrayOf("application/json", "text/*", "application/octet-stream"))
         override fun mudarIdioma(codigo: String) = Idioma.definir(this@NativoActivity, codigo)
         override fun tamanhoDosArquivos() = dados.tamanho()
@@ -111,6 +117,25 @@ class NativoActivity : ComponentActivity() {
         FreeDroidWarn.showWarningOnUpgrade(this, BuildConfig.VERSION_CODE)
         Idioma.iniciar(this)
         dados = DadosNativos(this)
+        dados.mudarEstado { estado ->
+            if (estado.optBoolean("w105")) return@mudarEstado
+            val atuais = estado.optJSONArray("widgets")
+            val lista = JSONArray()
+            val vistos = mutableSetOf<String>()
+            if (atuais != null) for (i in 0 until atuais.length()) {
+                val item = atuais.optJSONArray(i) ?: continue
+                lista.put(item)
+                vistos.add(item.optString(0))
+            } else widgetsPadrao.forEach { (id, tamanho) ->
+                lista.put(JSONArray().put(id).put(tamanho))
+                vistos.add(id)
+            }
+            listOf("hc-sinais", "hc-corpo", "hc-mov", "hc-nutri", "hc-mente", "hc-ciclo").forEach { id ->
+                if (id !in vistos) lista.put(JSONArray().put(id).put("s"))
+            }
+            if (lista.length() > 0) estado.put("widgets", lista)
+            estado.put("w105", true)
+        }
         Lembretes.canais(this)
         Lembretes.aplicar(this)
         WidgetLeitura.atualizarTudo(this)
@@ -143,6 +168,17 @@ class NativoActivity : ComponentActivity() {
                     depoisDoBackup = null
                     if (ok) seguir?.invoke()
                 }
+            }.start()
+        }
+        criarTexto = registerForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { destino ->
+            if (destino == null) return@registerForActivityResult
+            val texto = textoParaSalvar
+            textoParaSalvar = ""
+            Thread {
+                val ok = try {
+                    contentResolver.openOutputStream(destino)?.use { it.write(texto.toByteArray()) } != null
+                } catch (_: Exception) { false }
+                runOnUiThread { avisarCurto(t(if (ok) "Registro salvo." else "Não foi possível salvar o registro.")) }
             }.start()
         }
         abrirCopia = registerForActivityResult(ActivityResultContracts.OpenDocument()) { origem ->

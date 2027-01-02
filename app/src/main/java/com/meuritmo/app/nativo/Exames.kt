@@ -51,10 +51,11 @@ private val categorias = listOf(
 
 internal data class Marcador(
     val nome: String, val dia: String, val valor: Any, val unidade: String, val referencia: String,
-    val categoria: String, val minimo: Double?, val maximo: Double?, val nota: String, val situacao: String
+    val categoria: String, val minimo: Double?, val maximo: Double?, val nota: String, val situacao: String,
+    val idade: Int? = null, val anteriorDia: String = "", val anteriorValor: Any? = null, val anteriorSituacao: String = ""
 )
 
-internal data class Vacina(val dia: String, val nome: String, val dose: String, val lote: String)
+internal data class Vacina(val dia: String, val nome: String, val dose: String, val lote: String, val local: String = "")
 
 private fun limites(nome: String, referencia: String, idade: Int?): Faixa? {
     val jovem = faixasJovens[nome]
@@ -89,10 +90,21 @@ internal fun marcadores(registros: Registros): List<Marcador> {
             faixa.maximo != null && v.toDouble() > faixa.maximo -> "alto"
             else -> "ok"
         }
+        val anterior = historico.dropLast(1).lastOrNull()
+        val idadeAnterior = anterior?.let { registros.idade(data(it.dia) ?: LocalDate.now()) }
+        val faixaAnterior = anterior?.let { limites(nome, it.referencia, idadeAnterior) }
+        val valorAnterior = anterior?.valor as? Number
+        val situacaoAnterior = when {
+            anterior == null || faixaAnterior == null || valorAnterior == null -> ""
+            faixaAnterior.minimo != null && valorAnterior.toDouble() < faixaAnterior.minimo -> "baixo"
+            faixaAnterior.maximo != null && valorAnterior.toDouble() > faixaAnterior.maximo -> "alto"
+            else -> "ok"
+        }
         Marcador(
             nome, ultimo.dia, ultimo.valor, ultimo.unidade, ultimo.referencia,
             escolhidas[nome] ?: categorias.firstOrNull { it.second.containsMatchIn(nome) }?.first ?: "Outros",
-            faixa?.minimo, faixa?.maximo, faixa?.nota.orEmpty(), situacao
+            faixa?.minimo, faixa?.maximo, faixa?.nota.orEmpty(), situacao,
+            idade, anterior?.dia.orEmpty(), anterior?.valor, situacaoAnterior
         )
     }
 }
@@ -103,6 +115,6 @@ internal fun vacinas(registros: Registros): List<Vacina> {
     val grupo = registros.imp.optJSONObject("vac") ?: return emptyList()
     return grupo.keys().asSequence().mapNotNull { chave ->
         val v = grupo.optJSONArray(chave) ?: return@mapNotNull null
-        Vacina(chave.take(10), v.optString(0), v.optString(1), v.optString(2))
+        Vacina(chave.take(10), v.optString(0), v.optString(1), v.optString(2), v.optString(3).replace(Regex(" \\(CNES.*\\)"), ""))
     }.filter { !registros.apagado(it.dia) }.sortedByDescending { it.dia }.toList()
 }

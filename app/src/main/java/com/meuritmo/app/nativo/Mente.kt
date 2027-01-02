@@ -160,6 +160,7 @@ internal fun Mente(
         }
         CartaoDoEstresse(registros, dia) { ir("estresse") }
         HumorEEstilo(registros, mente, dia, ir)
+        AtalhosDaConexao(registros, "mente", ir)
     }
 }
 

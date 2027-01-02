@@ -52,7 +52,7 @@ internal object Idioma {
 private fun modelo(portugues: String): String {
     val codigo = Idioma.codigo()
     if (codigo == "pt") return portugues
-    val par = FRASES[portugues] ?: FRASES_NOVAS[portugues] ?: return portugues
+    val par = FRASES[portugues] ?: FRASES_NOVAS[portugues] ?: FRASES_TELAS[portugues] ?: return portugues
     return if (codigo == "en") par.first else par.second
 }
 

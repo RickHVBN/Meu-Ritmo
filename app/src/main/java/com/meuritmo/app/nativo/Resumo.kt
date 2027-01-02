@@ -54,7 +54,13 @@ internal val nomesDosWidgets = mapOf(
     "min" to "Minutos ativos",
     "rep" to "Em repouso",
     "regul" to "Regularidade",
-    "seq" to "Sequência de passos"
+    "seq" to "Sequência de passos",
+    "hc-sinais" to "Sinais",
+    "hc-corpo" to "Medidas",
+    "hc-mov" to "Desempenho",
+    "hc-nutri" to "Refeições",
+    "hc-mente" to "Meditação",
+    "hc-ciclo" to "Ciclo"
 )
 
 internal val widgetsPadrao = listOf(
@@ -180,9 +186,17 @@ private fun meta(valor: Double?, alvo: Double) =
 
 private fun abreAo(id: String) = when (id) {
     "sono", "regul" -> "sono"
-    "fc", "spo2", "hr", "rep" -> "vitais"
-    "weight", "agua" -> "nutri"
-    "ativ", "passos", "min", "kcal", "km" -> "ativ"
+    "fc" -> "fc"
+    "spo2" -> "medida/spo2"
+    "hr" -> "medida/hr"
+    "rep" -> "fc"
+    "weight" -> "weight"
+    "agua" -> "agua"
+    "ativ" -> "ativ"
+    "passos" -> "medida/steps"
+    "min" -> "medida/min"
+    "kcal" -> "medida/kcal"
+    "km" -> "medida/km"
     "treino" -> "treinos"
     "energy" -> "energia"
     "carga" -> "carga"
@@ -190,6 +204,7 @@ private fun abreAo(id: String) = when (id) {
     "pai" -> "pai"
     "exame" -> "exames"
     "seq" -> "conq"
+    "hc-sinais", "hc-corpo", "hc-mov", "hc-nutri", "hc-mente", "hc-ciclo" -> id
     else -> "ativ"
 }
 
@@ -403,6 +418,14 @@ private fun conteudo(peca: Peca, registros: Registros, dia: String): Conteudo {
             val v = registros.valor("steps", dia)
             Conteudo(medida(num(v)), meta(v, registros.meta("steps")), cores.primario) { m ->
                 Barras(registros.semana("steps", dia), cores.primario, m, letras, registros.meta("steps"))
+            }
+        }
+        in setOf("hc-sinais", "hc-corpo", "hc-mov", "hc-nutri", "hc-mente", "hc-ciclo") -> {
+            val ultimo = ultimoHc(registros, peca.id)
+            if (ultimo == null) semDado(t("Sem registro"))
+            else {
+                val lido = lerHc(ultimo.first.first, ultimo.first.third, ultimo.second.first, ultimo.second.second)
+                Conteudo(medida(lido.valor, lido.unidade.ifEmpty { null }), lido.nome + " · " + dataCompleta(ultimo.second.first.take(10)), cores.terciario, palavra = lido.valor.length > 8)
             }
         }
         else -> {

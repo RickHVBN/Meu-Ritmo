@@ -33,6 +33,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -69,7 +70,9 @@ private fun Avatar(registros: Registros, forma: FormaM3, foto: ByteArray?, aoToc
     ) {
         if (imagem != null) Image(
             imagem.asImageBitmap(), contentDescription = t("Foto do perfil"),
-            modifier = Modifier.fillMaxSize().clip(formaComoRecorte(forma)), contentScale = ContentScale.Crop
+            modifier = Modifier.fillMaxSize().clip(formaComoRecorte(forma)).then(
+                if (registros.prefs.borraFoto) Modifier.blur(18.dp) else Modifier
+            ), contentScale = ContentScale.Crop
         ) else {
             Forma(forma, cores.primario, Modifier.fillMaxSize())
             Texto(nome.take(1).uppercase().ifEmpty { "?" }, Letra(57f, 64f, 800), cores.sobrePrimario, Modifier.align(Alignment.Center))
@@ -508,14 +511,40 @@ internal fun TelaSaude(registros: Registros, voltar: () -> Unit, mudarEstado: ((
     if (emergencia) AlertDialog(
         onDismissRequest = { emergencia = false },
         containerColor = cores.cartao,
-        title = { Texto(t("Emergência"), Letra(24f, 28f, 800)) },
-        text = { Texto(ficha(registros)) },
+        title = { Texto(t("Cartão de emergência"), Letra(24f, 28f, 800)) },
+        text = {
+            Column {
+                val nome = listOf(registros.campo("nome"), registros.campo("sobrenome")).filter { it.isNotBlank() }.joinToString(" ").ifBlank { t("Paciente") }
+                val idade = registros.idade()
+                Texto(nome + (idade?.let { " · " + t("%d anos", it) } ?: ""), Letra.apoio, cores.suave)
+                Texto(t("Tipo sanguíneo"), Letra.nota, cores.suave, Modifier.padding(top = 12.dp))
+                Texto(sangue.ifBlank { t("Não informado") }, Letra.numero(32f), if (sangue.isBlank()) cores.suave else cores.erro)
+                SecaoEmergencia(t("Alergias"), itensDe(registros.campo("alergias")), t("Nenhuma alergia registrada."), true)
+                SecaoEmergencia(t("Medicamentos em uso"), itensDe(registros.campo("remedios")), t("Nenhum medicamento registrado."), false)
+                SecaoEmergencia(t("Condições de saúde"), itensDe(registros.campo("condicoes")), t("Nenhuma condição registrada."), false)
+                val habitosInformados = habitos.filter { registros.campo(it.first).isNotEmpty() }
+                if (habitosInformados.isNotEmpty()) {
+                    Texto(t("Hábitos e atenção"), Letra.cartao, modifier = Modifier.padding(top = 10.dp))
+                    habitosInformados.forEach { Linha2(t(it.second), t(registros.campo(it.first))) }
+                }
+                Texto(t("Contato de emergência"), Letra.cartao, modifier = Modifier.padding(top = 10.dp))
+                Texto(registros.campo("contato").ifBlank { t("Nenhum contato informado.") })
+            }
+        },
         confirmButton = {
             val tel = telefone(registros.campo("contato"))
-            TextButton(onClick = { ligar(contexto, tel.ifEmpty { "192" }) }) { Texto(if (tel.isEmpty()) t("Ligar 192") else t("Ligar para contato"), Letra.botao, cores.primario) }
+            TextButton(onClick = { ligar(contexto, tel.ifEmpty { "192" }) }) { Texto(if (tel.isEmpty()) t("Ligar 192") else t("Ligar agora"), Letra.botao, cores.primario) }
         },
         dismissButton = { TextButton(onClick = { emergencia = false }) { Texto(t("Fechar"), Letra.botao, cores.primario) } }
     )
+}
+
+@Composable
+private fun SecaoEmergencia(titulo: String, itens: List<String>, vazio: String, alerta: Boolean) {
+    val cores = LocalCores.current
+    Texto(titulo, Letra.cartao, if (alerta && itens.isNotEmpty()) cores.erro else cores.texto, Modifier.padding(top = 10.dp))
+    if (itens.isEmpty()) Texto(vazio, Letra.apoio, cores.suave)
+    else itens.forEach { Texto(it, Letra.botao, modifier = Modifier.padding(top = 4.dp)) }
 }
 
 @Composable

@@ -48,7 +48,8 @@ import kotlin.math.roundToInt
 internal fun Atividade(
     registros: Registros, dia: String, mudarDia: (String) -> Unit, treinos: Boolean, abrirTreinos: (Boolean) -> Unit,
     todoPeriodo: Boolean, mudarPeriodo: (Boolean) -> Unit, atividade: String, mudarAtividade: (String) -> Unit,
-    quantos: Int, ir: (String) -> Unit
+    quantos: Int, ir: (String) -> Unit, analise: Boolean = false, mudarAnalise: (Boolean) -> Unit = {},
+    ano: String = "Todos", mudarAno: (String) -> Unit = {}, mudarEstado: ((JSONObject) -> Unit) -> Unit = {}
 ) {
     Colunas {
         Inteira {
@@ -56,8 +57,12 @@ internal fun Atividade(
             Titulo(if (treinos) t("Treinos") else t("Atividade diária"))
             SeletorDia(dia, registros.diasNavegaveis, mudarDia)
         }
-        if (treinos) Inteira { TopoDosTreinos(registros, dia, todoPeriodo, quantos, mudarPeriodo, atividade, mudarAtividade) }
-        else AtividadeDoDia(registros, dia, { abrirTreinos(true) }, ir)
+        if (treinos) Inteira { TopoDosTreinos(registros, dia, todoPeriodo, quantos, mudarPeriodo, atividade, mudarAtividade, analise, mudarAnalise, ano, mudarAno, ir) }
+        if (treinos && analise) AnaliseDosTreinos(registros, registros.treinos.filter {
+            val noAno = ano == "Todos" || it.optString(0).startsWith(ano)
+            noAno && (todoPeriodo || it.optString(0) == dia) && (atividade.isEmpty() || it.optString(1) == atividade)
+        }, atividade, mudarEstado)
+        else if (!treinos) AtividadeDoDia(registros, dia, { abrirTreinos(true) }, ir)
     }
 }
 
@@ -85,7 +90,7 @@ private fun AtividadeDoDia(registros: Registros, dia: String, verTreinos: () -> 
                     else -> RoundedCornerShape(12.dp, 28.dp, 28.dp, 12.dp)
                 }
                 Column(
-                    Modifier.weight(1f).clip(forma).background(cores.tingido(cor, 0.18f)).padding(vertical = 14.dp, horizontal = 4.dp),
+                    Modifier.weight(1f).clip(forma).background(cores.tingido(cor, 0.18f)).clickable { ir(if (chave == "steps") "medida/steps" else "medida/$chave") }.padding(vertical = 14.dp, horizontal = 4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Texto(nome, Letra(12f, 20f, 600), linhas = 1)
@@ -96,14 +101,34 @@ private fun AtividadeDoDia(registros: Registros, dia: String, verTreinos: () -> 
         }
         Linha2(t("Distância"), "${num(Unidades.km(registros.valor("km", dia)), 1)} ${Unidades.uKm}", Modifier.padding(top = 4.dp))
     }
+    CartoesDaAtividade(registros, dia, ir)
     val doDia = registros.treinosDoDia(dia)
+    var verOutros by remember(dia) { mutableStateOf(false) }
     Cartao {
         Texto(t("Treinos do dia"), Letra.cartao)
         if (doDia.isEmpty()) Texto(t("Nenhum treino nesta data."), Letra.nota, cores.suave)
-        else doDia.forEach { Linha2(it.optString(1), medidaDoTreino(it)) }
+        else {
+            val visiveis = if (verOutros || doDia.size <= 3) doDia else doDia.take(3)
+            visiveis.forEach { treino ->
+                Cartao(abrir = { ir("treino/${chaveDoTreino(treino)}") }) {
+                    Texto(treino.optString(1), Letra.cartao)
+                    val partes = treino.optJSONObject(5)?.optJSONArray("parts")?.length() ?: 0
+                    val apoio = listOfNotNull(
+                        treino.optJSONObject(5)?.optString("at")?.takeIf { it.isNotBlank() },
+                        if (partes > 0) t("%d exercícios", partes) else null,
+                        medidaDoTreino(treino)
+                    ).joinToString(" · ")
+                    Texto(apoio, Letra.apoio, cores.suave)
+                }
+            }
+            if (doDia.size > 3 && !verOutros) {
+                BotaoTonal(t("Ver os outros %d do dia", doDia.size - 3), Modifier.fillMaxWidth().padding(top = 8.dp)) { verOutros = true }
+            }
+        }
         Spacer(Modifier.height(8.dp))
         BotaoTonal(t("Ver tudo"), onClick = verTreinos)
     }
+    AtalhosDaConexao(registros, "ativ", ir)
 }
 
 private fun tempoCurto(minutos: Int) = if (minutos < 60) "$minutos min" else "${minutos / 60}h %02d".format(minutos % 60)
@@ -117,17 +142,44 @@ private fun medidaDoTreino(treino: JSONArray): String {
 @Composable
 private fun TopoDosTreinos(
     registros: Registros, dia: String, todoPeriodo: Boolean, quantos: Int, mudar: (Boolean) -> Unit,
-    atividade: String, mudarAtividade: (String) -> Unit
+    atividade: String, mudarAtividade: (String) -> Unit, analise: Boolean = false, mudarAnalise: (Boolean) -> Unit = {},
+    ano: String = "Todos", mudarAno: (String) -> Unit = {}, ir: (String) -> Unit = {}
 ) {
     val cores = LocalCores.current
     val semana = seteDias(dia)
     val recentes = registros.treinos.filter { it.optString(0) in semana }
-    Cartao(cor = cores.tingido(cores.terciario)) {
+    val anteriores = registros.treinos.filter { it.optString(0) > diaMenos(dia, 14) && it.optString(0) <= diaMenos(dia, 7) }
+    val dif = recentes.sumOf { it.optDouble(2) } - anteriores.sumOf { it.optDouble(2) }
+    val carga = registros.calc.carga(registros.ultimoDia)
+    val situacao = when {
+        carga == null -> t("sem base")
+        carga.razao < 0.8 -> t("abaixo do habitual")
+        carga.razao <= 1.5 -> t("equilibrada")
+        else -> t("acima do habitual")
+    }
+    Cartao(cor = cores.tingido(cores.terciario), abrir = { ir("carga") }) {
         Texto(t("Últimos 7 dias"), Letra.nota, cores.suave)
         Texto(tempoCurto(recentes.sumOf { it.optDouble(2, 0.0) }.roundToInt()), Letra.numero(32f).copy(peso = 850, largura = 115f), modifier = Modifier.padding(top = 8.dp))
-        Texto("${recentes.size} ${if (recentes.size == 1) t("treino") else t("treinos")}", Letra.nota, cores.suave)
+        Texto("${recentes.size} ${if (recentes.size == 1) t("treino") else t("treinos")} · ${if (dif >= 0) "▲" else "▼"} ${tempoCurto(kotlin.math.abs(dif).roundToInt())} · ${t("carga")} $situacao ›", Letra.nota, cores.suave)
     }
     Spacer(Modifier.height(14.dp))
+    Segmento(listOf(t("Histórico"), t("Análise")), if (analise) 1 else 0) { mudarAnalise(it == 1) }
+    Spacer(Modifier.height(10.dp))
+    val anos = listOf("Todos", "dia") + registros.treinos.map { it.optString(0).take(4) }.distinct().sortedDescending()
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        anos.forEach { item ->
+            val on = if (item == "dia") !todoPeriodo else item == ano && todoPeriodo
+            Box(
+                Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(if (on) 20.dp else 8.dp)).background(if (on) cores.primario else cores.cartao)
+                    .clickable {
+                        if (item == "dia") { mudar(false); mudarAno("Todos") }
+                        else { mudar(true); mudarAno(item) }
+                    }.padding(horizontal = 14.dp),
+                contentAlignment = Alignment.Center
+            ) { Texto(if (item == "Todos") t("Todo o período") else if (item == "dia") t("Dia %s", diaMes(dia)) else item, Letra.botao, if (on) cores.sobrePrimario else cores.texto) }
+        }
+    }
+    Spacer(Modifier.height(10.dp))
     Escolha(listOf(t("Todo o período"), t("Só este dia")), if (todoPeriodo) 0 else 1) { mudar(it == 0) }
     val nomes = registros.treinos.map { it.optString(1) }.distinct().sorted()
     if (nomes.size > 1) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -173,7 +225,7 @@ private fun Escolha(opcoes: List<String>, escolhida: Int, escolher: (Int) -> Uni
 }
 
 @Composable
-internal fun LinhaDeTreino(treino: JSONArray, mes: String?, primeiro: Boolean, ultimo: Boolean) {
+internal fun LinhaDeTreino(treino: JSONArray, mes: String?, primeiro: Boolean, ultimo: Boolean, abrir: () -> Unit = {}) {
     val cores = LocalCores.current
     val nome = treino.optString(1)
     val simbolo = when {
@@ -190,7 +242,7 @@ internal fun LinhaDeTreino(treino: JSONArray, mes: String?, primeiro: Boolean, u
             bottomStart = if (ultimo) 16.dp else 4.dp, bottomEnd = if (ultimo) 16.dp else 4.dp
         )
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 72.dp).clip(forma).background(cores.cartao).padding(horizontal = 16.dp, vertical = 12.dp),
+            Modifier.fillMaxWidth().heightIn(min = 72.dp).clip(forma).background(cores.cartao).clickable(onClick = abrir).padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
@@ -200,7 +252,15 @@ internal fun LinhaDeTreino(treino: JSONArray, mes: String?, primeiro: Boolean, u
             Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {
                 Texto(nome)
-                Texto(listOf(diaMes(treino.optString(0)), treino.optJSONObject(5)?.optString("at").orEmpty()).filter { it.isNotBlank() }.joinToString(" · "), Letra.apoio, cores.suave)
+                val partes = treino.optJSONObject(5)?.optJSONArray("parts")?.length() ?: 0
+                Texto(
+                    listOfNotNull(
+                        diaMes(treino.optString(0)).takeIf { it.isNotBlank() },
+                        treino.optJSONObject(5)?.optString("at")?.takeIf { it.isNotBlank() },
+                        if (partes > 0) t("%d exercícios", partes) else null
+                    ).joinToString(" · "),
+                    Letra.apoio, cores.suave
+                )
             }
             Spacer(Modifier.width(12.dp))
             Texto(medidaDoTreino(treino), Letra.corpo.copy(peso = 700))
@@ -217,14 +277,15 @@ internal fun Vitais(registros: Registros, dia: String, mudarDia: (String) -> Uni
             SeletorDia(dia, registros.diasNavegaveis, mudarDia)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            CartaoVital(registros, dia, "fc", t("Frequência cardíaca"), "bpm", cores.terciario, Modifier.weight(1f))
-            CartaoVital(registros, dia, "hr", t("Batimentos no sono"), "bpm", cores.terciario, Modifier.weight(1f))
+            CartaoVital(registros, dia, "fc", t("Frequência cardíaca"), "bpm", cores.terciario, Modifier.weight(1f)) { ir("fc") }
+            CartaoVital(registros, dia, "hr", t("Batimentos no sono"), "bpm", cores.terciario, Modifier.weight(1f)) { ir("medida/hr") }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            CartaoVital(registros, dia, "spo2", t("Oxigênio no sangue"), "%", cores.primario, Modifier.weight(1f))
-            CartaoVital(registros, dia, "weight", t("Peso"), Unidades.uKg, cores.primario, Modifier.weight(1f), 1)
+            CartaoVital(registros, dia, "spo2", t("Oxigênio no sangue"), "%", cores.primario, Modifier.weight(1f)) { ir("medida/spo2") }
+            CartaoVital(registros, dia, "weight", t("Peso"), Unidades.uKg, cores.primario, Modifier.weight(1f), 1) { ir("weight") }
         }
         CartaoVital(registros, dia, "load", t("Carga de cardio"), t("pontos"), cores.terciario, Modifier.fillMaxWidth()) { ir("carga") }
+        AtalhosDaConexao(registros, "vitais", ir)
     }
 }
 
@@ -310,9 +371,18 @@ internal fun Nutricao(registros: Registros, dia: String, agua: (Int) -> Unit, mu
                     }
                 }
             }
-            Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                BotaoTonal(t("Copo"), Modifier.weight(1f), "200 ml", Simbolos.MAIS) { agua(200) }
-                BotaoTonal(t("Garrafa"), Modifier.weight(1f), "500 ml", Simbolos.MAIS) { agua(500) }
+            val copos = coposDaAgua(registros)
+            copos.chunked(2).forEach { linha ->
+                Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    linha.forEach { copo ->
+                        BotaoTonal(copo.first, Modifier.weight(1f), "${copo.second} ml", Simbolos.MAIS) { agua(copo.second) }
+                    }
+                    if (linha.size == 1) Spacer(Modifier.weight(1f))
+                }
+            }
+            Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                BotaoTonal(t("Desfazer %d ml", copos.first().second), Modifier.weight(1f)) { agua(-copos.first().second) }
+                BotaoTonal(t("Editar copos"), Modifier.weight(1f)) { ir("agua") }
             }
         }
         ConviteDaAgua(registros, mudarEstado) { calculo = true }
@@ -329,7 +399,7 @@ internal fun Nutricao(registros: Registros, dia: String, agua: (Int) -> Unit, mu
             }
         }
         val peso = registros.ultimos("weight", hoje, 1).lastOrNull()
-        if (peso != null) Composicao(registros, peso.first, peso.second)
+        if (peso != null) Composicao(registros, peso.first, peso.second) { ir("weight") }
         Cartao {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Texto(t("Gasto de energia"), Letra.cartao)
@@ -348,12 +418,28 @@ internal fun Nutricao(registros: Registros, dia: String, agua: (Int) -> Unit, mu
                 }
                 Texto(registros.valor("kcal", dia)?.let { "${num(Unidades.kcal(it))} ${Unidades.uKcal}" } ?: "–", Letra.botao)
             }
+            val basal = metabolismoBasal(registros, dia) ?: registros.numero("basal", dia)?.toInt()
+            val ativas = registros.valor("kcal", dia)
+            Linha2(t("Em repouso"), basal?.let { "${num(Unidades.kcal(it.toDouble()))} ${Unidades.uKcal}" } ?: "–", Modifier.padding(top = 8.dp))
+            Texto(if (basal == null) t("Complete o perfil para estimar") else t("Estimativa pelo seu perfil"), Letra.nota, cores.suave)
+            if (basal != null && ativas != null) Linha2(t("Total do dia"), "${num(Unidades.kcal(ativas + basal))} ${Unidades.uKcal}")
         }
+        AtalhosDaConexao(registros, "nutri", ir)
     }
 }
 
+internal fun coposDaAgua(registros: Registros): List<Pair<String, Int>> {
+    val lista = registros.estado.optJSONArray("aguaQtd")
+    val lidos = if (lista == null) emptyList() else (0 until lista.length()).mapNotNull { i ->
+        val item = lista.optJSONObject(i) ?: return@mapNotNull null
+        val ml = item.optInt("ml")
+        if (ml in 50..2000) item.optString("nome").ifBlank { "Dose" } to ml else null
+    }
+    return lidos.ifEmpty { listOf("Copo" to 200, "Garrafa" to 500) }
+}
+
 @Composable
-private fun Composicao(registros: Registros, dia: String, kg: Double) {
+private fun Composicao(registros: Registros, dia: String, kg: Double, abrir: () -> Unit = {}) {
     val cores = LocalCores.current
     val imc = registros.imc(kg)
     val adulto = registros.idade(data(dia) ?: LocalDate.now())?.let { it in 20..59 } == true
@@ -363,7 +449,7 @@ private fun Composicao(registros: Registros, dia: String, kg: Double) {
         imc < 30 -> t("Sobrepeso") to cores.atencao
         else -> t("Obesidade") to cores.erro
     }
-    Cartao {
+    Cartao(abrir = abrir) {
         Texto(t("Composição corporal"), Letra.cartao)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Column {
