@@ -72,20 +72,13 @@
         <activity
             android:name=".MainActivity"
             android:exported="true"
-            android:theme="@style/Abertura"
-            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize|uiMode|fontScale|density|colorMode|navigation"
-            android:windowSoftInputMode="adjustResize"
-            android:alwaysRetainTaskState="true"
-            android:launchMode="singleTask">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN"/>
-                <category android:name="android.intent.category.LAUNCHER"/>
-            </intent-filter>
-        </activity>
+            android:theme="@style/App"
+            android:excludeFromRecents="true"
+            android:noHistory="true"/>
         <activity
             android:name=".nativo.NativoActivity"
             android:exported="true"
-            android:label="@string/nativo_nome"
+            android:label="@string/app_name"
             android:theme="@style/App"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|uiMode|density|fontScale|navigation">
             <intent-filter>

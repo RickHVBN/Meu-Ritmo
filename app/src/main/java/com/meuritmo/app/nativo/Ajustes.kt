@@ -45,7 +45,6 @@ internal interface Sistema {
     fun lerSaude()
     fun gerirSaude()
     fun estadoDaSaude(resposta: (JSONObject) -> Unit)
-    fun abrirNoApp(tela: String)
     fun lembretes(): JSONObject
     fun salvarLembretes(ajustes: JSONObject)
     fun categoriasDeNotificacao()
@@ -689,9 +688,7 @@ private fun ha(ms: Long): String {
 
 @Composable
 private fun Importar(sistema: Sistema) {
-    Aviso(t("A leitura dos arquivos do Samsung Health, do Xiaomi e do OpenVitals continua no ícone Meu Ritmo. O que for importado lá aparece aqui."))
-    Espaco()
-    BotaoTonal(t("Abrir no Meu Ritmo"), Modifier.fillMaxWidth(), simbolo = Simbolos.OPEN_IN_NEW, preenchido = true) { sistema.abrirNoApp("dados") }
+    Aviso(t("A leitura dos arquivos fica nesta tela quando os dados do app estão abertos."))
 }
 
 @Composable

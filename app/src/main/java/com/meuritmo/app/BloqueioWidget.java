@@ -41,7 +41,7 @@ public class BloqueioWidget extends AppWidgetProvider {
             v.setTextViewText(R.id.v_passos_lock, WidgetLeitura.numero(steps));
             v.setTextViewText(R.id.v_passos_rotulo, c.getString(R.string.widget_passos));
         }
-        Intent abre = new Intent(c, MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        Intent abre = new Intent(c, com.meuritmo.app.nativo.NativoActivity.class).setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
         PendingIntent pi = PendingIntent.getActivity(c, sono ? 31 : 30, abre, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         v.setOnClickPendingIntent(R.id.raiz, pi);
         return v;

@@ -33,17 +33,18 @@ import androidx.compose.ui.unit.dp
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** Novidades e os textos de política, lidos da mesma lista que a versão em HTML mostra. */
+/** Novidades e os textos de política do app. */
 internal data class NovidadesDoApp(val versao: String, val mudancas: List<String>)
 
-internal fun novidadesDoHtml(html: String): NovidadesDoApp {
-    val marca = html.indexOf("const u={\"versao\"")
-    if (marca < 0) return NovidadesDoApp("", emptyList())
-    val inicio = html.indexOf('{', marca)
-    val fim = html.indexOf("};const tela", inicio)
-    if (inicio < 0 || fim < 0) return NovidadesDoApp("", emptyList())
+private fun textoDoAsset(contexto: android.content.Context, nome: String) = try {
+    contexto.assets.open(nome).bufferedReader().use { it.readText() }
+} catch (_: Exception) {
+    ""
+}
+
+internal fun novidadesDoApp(contexto: android.content.Context): NovidadesDoApp {
     return try {
-        val o = JSONObject(html.substring(inicio, fim + 1))
+        val o = JSONObject(textoDoAsset(contexto, "novidades.json"))
         val lista = o.optJSONArray("mudancas") ?: JSONArray()
         NovidadesDoApp(o.optString("versao"), (0 until lista.length()).map { lista.optString(it) }.filter { it.isNotBlank() })
     } catch (_: Exception) {
@@ -51,31 +52,20 @@ internal fun novidadesDoHtml(html: String): NovidadesDoApp {
     }
 }
 
-internal fun politicasDoHtml(html: String): Map<String, String> {
-    val marca = html.indexOf("id=\"politicas-docs\">")
-    if (marca < 0) return emptyMap()
-    val inicio = html.indexOf('{', marca)
-    val fim = html.indexOf("</script>", inicio)
-    if (inicio < 0 || fim < 0) return emptyMap()
+internal fun politicasDoApp(contexto: android.content.Context): Map<String, String> {
     return try {
-        val o = JSONObject(html.substring(inicio, fim))
+        val o = JSONObject(textoDoAsset(contexto, "politicas.json"))
         listOf("priv", "termos", "gpl").associateWith { o.optString(it) }
     } catch (_: Exception) {
         emptyMap()
     }
 }
 
-private fun htmlDoApp(contexto: android.content.Context) = try {
-    contexto.assets.open("www/index.html").bufferedReader().use { it.readText() }
-} catch (_: Exception) {
-    ""
-}
-
 @Composable
 internal fun Sobre(sistema: Sistema, abrirPoliticas: () -> Unit) {
     val cores = LocalCores.current
     val contexto = LocalContext.current
-    val novidades = remember { novidadesDoHtml(htmlDoApp(contexto)) }
+    val novidades = remember { novidadesDoApp(contexto) }
     val versao = sistema.version().ifEmpty { novidades.versao }
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         Column(
@@ -134,7 +124,7 @@ internal fun Sobre(sistema: Sistema, abrirPoliticas: () -> Unit) {
 internal fun PoliticaELicenca() {
     val cores = LocalCores.current
     val contexto = LocalContext.current
-    val docs = remember { politicasDoHtml(htmlDoApp(contexto)) }
+    val docs = remember { politicasDoApp(contexto) }
     var aba by rememberSaveable { mutableStateOf("priv") }
     val abas = listOf("priv" to t("Privacidade"), "termos" to t("Termos"), "gpl" to t("GPL 3"))
     Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {

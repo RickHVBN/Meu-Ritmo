@@ -373,7 +373,6 @@ public class Lembretes {
         int rev = p.getInt("aguaRev", 0) + 1;
         p.edit().putString("aguaDia", hoje).putInt("aguaMl", Math.max(0, atual + ml)).putInt("aguaRev", rev).apply();
         aguaAoVivo(c);
-        MainActivity.avisarAgua();
     }
 
     static int deHoje(SharedPreferences p) {
@@ -442,7 +441,7 @@ public class Lembretes {
     }
 
     private static PendingIntent abrir(Context c) {
-        Intent i = new Intent(c, MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        Intent i = new Intent(c, com.meuritmo.app.nativo.NativoActivity.class).setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
         return PendingIntent.getActivity(c, 7, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 
