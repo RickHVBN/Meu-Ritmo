@@ -337,7 +337,7 @@ private fun SubTela(
         sub == "mente/livre" -> TelaRitmoLivre(registros, voltar, ir, mudarEstado)
         sub.startsWith("mente/player/") -> TelaRespirar(registros, dia, sub.removePrefix("mente/player/"), voltar, mudarEstado)
         sub.startsWith("cfg/") -> PaginaDeAjuste(sub.removePrefix("cfg/"), registros, sistema, voltar, mudarEstado, ir, lendoSaude, andamento, dados, aoAtualizar)
-        else -> Aviso(t("Esta tela ainda abre no ícone Meu Ritmo."))
+        else -> Aviso(t("Esta tela não está disponível."))
     }
 }
 

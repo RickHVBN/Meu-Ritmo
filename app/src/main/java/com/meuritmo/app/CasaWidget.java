@@ -202,7 +202,7 @@ public class CasaWidget extends AppWidgetProvider {
         v.setTextViewText(R.id.valor, valor);
         v.setTextViewText(R.id.apoio, apoio);
         v.setImageViewBitmap(R.id.grafico, barras(c, imp, tipo, dia));
-        Intent abre = new Intent(c, MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        Intent abre = new Intent(c, com.meuritmo.app.nativo.NativoActivity.class).setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
         PendingIntent pi = PendingIntent.getActivity(c, tipo.hashCode() & 0xffff, abre, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         v.setOnClickPendingIntent(R.id.raiz, pi);
         return v;

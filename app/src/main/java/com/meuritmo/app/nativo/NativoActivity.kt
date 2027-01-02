@@ -19,7 +19,6 @@ import androidx.compose.runtime.setValue
 import androidx.core.view.WindowCompat
 import com.meuritmo.app.BuildConfig
 import com.meuritmo.app.Lembretes
-import com.meuritmo.app.MainActivity
 import com.meuritmo.app.SaudeConnect
 import com.meuritmo.app.WidgetLeitura
 import org.json.JSONArray
@@ -55,10 +54,6 @@ class NativoActivity : ComponentActivity() {
                 val estado = try { JSONObject(SaudeConnect(this@NativoActivity).estadoBloqueante()) } catch (_: Throwable) { JSONObject() }
                 runOnUiThread { resposta(estado) }
             }.start()
-        }
-
-        override fun abrirNoApp(tela: String) {
-            startActivity(Intent(this@NativoActivity, MainActivity::class.java).putExtra("abrir", tela))
         }
 
         override fun lembretes(): JSONObject = try { JSONObject(Lembretes.estadoDoApp(this@NativoActivity)) } catch (_: Exception) { JSONObject() }

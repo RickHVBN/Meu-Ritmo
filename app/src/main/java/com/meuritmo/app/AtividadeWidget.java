@@ -82,7 +82,7 @@ public class AtividadeWidget extends AppWidgetProvider {
             v.setTextViewText(R.id.v_min, tem ? nf.format(min) : "–");
             v.setTextViewText(R.id.v_kcal, tem ? nf.format(kcal) : "–");
         }
-        Intent abre = new Intent(c, MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        Intent abre = new Intent(c, com.meuritmo.app.nativo.NativoActivity.class).setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
         PendingIntent pi = PendingIntent.getActivity(c, larga ? 21 : 20, abre, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         v.setOnClickPendingIntent(R.id.raiz, pi);
         return v;

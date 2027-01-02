@@ -54,7 +54,7 @@ internal fun BotaoHistorico(abrir: () -> Unit) {
 
 @Composable
 internal fun TelaMedida(registros: Registros, chave: String, dia: String, mudarDia: (String) -> Unit, voltar: () -> Unit, ir: (String) -> Unit) {
-    val medida = medidaDoHistorico(chave) ?: return Aviso(t("Esta tela ainda abre no ícone Meu Ritmo."))
+    val medida = medidaDoHistorico(chave) ?: return Aviso(t("Esta tela não está disponível."))
     val serie = registros.serie(chaveDaSerie(chave))
     val cores = LocalCores.current
     var periodo by rememberSaveable { mutableIntStateOf(30) }
@@ -109,7 +109,7 @@ internal fun TelaHistorico(registros: Registros, chave: String, mudarDia: (Strin
     val medida = medidaDoHistorico(chave)
     val serie = registros.serie(chaveDaSerie(chave))
     val cores = LocalCores.current
-    if (medida == null) return Aviso(t("Esta tela ainda abre no ícone Meu Ritmo."))
+    if (medida == null) return Aviso(t("Esta tela não está disponível."))
     if (serie.isEmpty()) {
         Colunas {
             Inteira { Voltar(voltar = voltar); Titulo(t("Histórico")) }

@@ -421,5 +421,7 @@ internal val FRASES_TELAS = mapOf(
     "Vitais" to ("Vitals" to "Vitales"),
     "Mente" to ("Mind" to "Mente"),
     "Só nomes (desliza para o lado)" to ("Names only (slides sideways)" to "Solo nombres (se desliza de lado)"),
+    "Esta tela não está disponível." to ("This screen is not available." to "Esta pantalla no está disponible."),
+    "A leitura dos arquivos fica nesta tela quando os dados do app estão abertos." to ("File reading stays on this screen when the app data is open." to "La lectura de archivos queda en esta pantalla cuando los datos de la app están abiertos."),
     "Use um valor entre 500 e 6.000 ml." to ("Use a value between 500 and 6,000 ml." to "Usa un valor entre 500 y 6.000 ml."),
 )

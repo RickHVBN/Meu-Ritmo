@@ -1,0 +1,8 @@
+{
+  "versao": "0.1.105.57",
+  "mudancas": [
+    "O app HTML saiu do repositório e do APK. A interface agora é só a versão em Kotlin.",
+    "O ícone Meu Ritmo abre a versão nativa. Os widgets e os lembretes também abrem essa tela.",
+    "Sobre o app lê as novidades e a política de arquivos do próprio app, sem a página HTML."
+  ]
+}

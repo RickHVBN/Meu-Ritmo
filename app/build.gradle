@@ -18,8 +18,8 @@ android {
         applicationId 'com.meuritmo.app'
         minSdk 26
         targetSdk 35
-        versionCode 1105050
-        versionName '0.1.105.56'
+        versionCode 1105051
+        versionName '0.1.105.57'
     }
 
     signingConfigs {
@@ -65,7 +65,6 @@ android {
 
 dependencies {
     implementation 'androidx.core:core:1.15.0'
-    implementation 'androidx.webkit:webkit:1.12.1'
     implementation 'androidx.activity:activity:1.9.3'
     implementation 'androidx.health.connect:connect-client:1.1.0-alpha11'
     implementation 'com.github.woheller69:FreeDroidWarn:V1.14'
