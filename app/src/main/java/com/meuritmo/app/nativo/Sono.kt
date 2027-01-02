@@ -37,7 +37,12 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
+import kotlin.math.sin
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.geometry.Size
@@ -268,11 +273,23 @@ private fun Fator(titulo: String, valor: String, unidade: String, pontos: Double
             },
             Letra(22f, 32f, 800, 100f, 100f)
         )
-        Box(Modifier.padding(vertical = 6.dp).fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(cores.linha)) {
-            Box(
-                Modifier.fillMaxWidth((pontos / 100).toFloat().coerceIn(0f, 1f)).fillMaxHeight()
-                    .background(if (pontos >= 80) cores.primario else cores.terciario, RoundedCornerShape(4.dp))
-            )
+        val corBarra = if (pontos >= 80) cores.primario else if (pontos >= 60) cores.terciario else cores.erro
+        Canvas(Modifier.padding(vertical = 6.dp).fillMaxWidth().height(12.dp)) {
+            fun onda(ate: Float, tinta: Color) {
+                val caminho = Path()
+                var x = 0f
+                val fim = size.width * ate
+                var primeiro = true
+                while (x <= fim) {
+                    val y = size.height / 2 + 3.dp.toPx() * sin(x / 10.dp.toPx() * Math.PI.toFloat())
+                    if (primeiro) caminho.moveTo(x, y) else caminho.lineTo(x, y)
+                    primeiro = false
+                    x += 1.5f
+                }
+                drawPath(caminho, tinta, style = Stroke(4.dp.toPx(), cap = StrokeCap.Round))
+            }
+            onda(1f, cores.linha)
+            onda((pontos / 100).toFloat().coerceIn(0f, 1f), corBarra)
         }
         Texto(t(rotulo), Letra.nota, tomDaPalavra(rotulo))
     }

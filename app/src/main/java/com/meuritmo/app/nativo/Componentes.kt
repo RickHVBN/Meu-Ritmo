@@ -40,12 +40,15 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.stateDescription
+import android.app.DatePickerDialog
+import java.time.LocalDate
+import java.time.ZoneId
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
 /** Canto de grupo do HTML: grande nas pontas e pequeno entre os itens. */
@@ -85,29 +88,31 @@ internal fun Cartao(
 }
 
 private fun areas() = listOf(
-    Triple("ativ", Simbolos.CORRIDA, t("Atividade")),
-    Triple("sono", Simbolos.SONO, t("Sono")),
-    Triple("vitais", Simbolos.CORACAO, t("Informações Vitais")),
-    Triple("mente", Simbolos.MENTE, t("Consciência Plena")),
-    Triple("nutri", Simbolos.MACA, t("Nutrição"))
+    Triple("ativ", Simbolos.CORRIDA, t("Atividade") to t("Atividade")),
+    Triple("sono", Simbolos.SONO, t("Sono") to t("Sono")),
+    Triple("vitais", Simbolos.CORACAO, t("Informações Vitais") to t("Vitais")),
+    Triple("mente", Simbolos.MENTE, t("Consciência Plena") to t("Mente")),
+    Triple("nutri", Simbolos.MACA, t("Nutrição") to t("Nutrição"))
 )
 
 @Composable
 internal fun Areas(atual: String?, escolher: (String) -> Unit) {
     val cores = LocalCores.current
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        areas().forEach { (id, simbolo, nome) ->
+        areas().forEach { (id, simbolo, nomes) ->
             val on = atual == id
             val fonte = remember { MutableInteractionSource() }
             val apertado by fonte.collectIsPressedAsState()
-            Box(
-                Modifier.weight(1f).height(56.dp).encolhe(apertado, 0.9f)
+            Column(
+                Modifier.weight(1f).height(64.dp).encolhe(apertado, 0.9f)
                     .clip(formaDeToque(apertado, Cantos(16.dp), 8.dp))
                     .background(if (on) cores.primario else cores.cartao)
-                    .clickable(fonte, LocalIndication.current) { escolher(id) }.semantics { contentDescription = nome },
-                contentAlignment = Alignment.Center
+                    .clickable(fonte, LocalIndication.current) { escolher(id) }.semantics { contentDescription = nomes.first },
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
             ) {
-                Simbolo(simbolo, if (on) cores.sobrePrimario else cores.texto, 24.dp, Modifier.surgeDaForma(on))
+                Simbolo(simbolo, if (on) cores.sobrePrimario else cores.texto, 22.dp, Modifier.surgeDaForma(on))
+                Texto(nomes.second, Letra.nota.copy(tamanho = 11f, linha = 14f, peso = 600), if (on) cores.sobrePrimario else cores.texto, linhas = 1)
             }
         }
     }
@@ -116,6 +121,7 @@ internal fun Areas(atual: String?, escolher: (String) -> Unit) {
 @Composable
 internal fun SeletorDia(dia: String, dias: List<String>, escolher: (String) -> Unit) {
     val cores = LocalCores.current
+    val contexto = LocalContext.current
     val indice = dias.indexOf(dia)
     val anterior = if (indice >= 0) dias.getOrNull(indice - 1) else dias.lastOrNull { it < dia }
     val proximo = if (indice >= 0) dias.getOrNull(indice + 1) else dias.firstOrNull { it > dia }
@@ -126,7 +132,17 @@ internal fun SeletorDia(dia: String, dias: List<String>, escolher: (String) -> U
     ) {
         SetaDia(Simbolos.ANTERIOR, t("Dia anterior"), anterior != null, Cantos(28.dp, 16.dp, 16.dp, 28.dp)) { anterior?.let(escolher) }
         Row(
-            Modifier.weight(1f).height(56.dp).clip(RoundedCornerShape(12.dp)).background(cores.cartao),
+            Modifier.weight(1f).height(56.dp).clip(RoundedCornerShape(12.dp)).background(cores.cartao).clickable {
+                val atual = runCatching { LocalDate.parse(dia) }.getOrDefault(LocalDate.now())
+                DatePickerDialog(contexto, { _, ano, mes, diaDoMes ->
+                    val escolhido = "%04d-%02d-%02d".format(ano, mes + 1, diaDoMes)
+                    if (dias.isEmpty() || escolhido in dias) escolher(escolhido)
+                    else dias.minByOrNull { kotlin.math.abs(LocalDate.parse(it).toEpochDay() - LocalDate.parse(escolhido).toEpochDay()) }?.let(escolher)
+                }, atual.year, atual.monthValue - 1, atual.dayOfMonth).apply {
+                    dias.minOrNull()?.let { datePicker.minDate = LocalDate.parse(it).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli() }
+                    dias.maxOrNull()?.let { datePicker.maxDate = LocalDate.parse(it).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli() }
+                }.show()
+            },
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically
         ) {

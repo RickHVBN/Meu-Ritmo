@@ -79,7 +79,7 @@ internal fun TelaComposicao(
                 val dias = seteDias(dia)
                 val valores = dias.map { registros.valor("weight", it) }
                 if (valores.all { it == null }) Texto(t("Sem registros neste período."), Letra.nota, cores.suave)
-                else Linha(valores.map { it ?: valores.filterNotNull().average() }, cores.terciario, Modifier.fillMaxWidth().padding(top = 8.dp).height(72.dp))
+                else Linha(valores.map { it ?: Double.NaN }, cores.terciario, Modifier.fillMaxWidth().padding(top = 8.dp).height(72.dp))
                 dias.forEachIndexed { i, d -> if (valores[i] != null) Linha2(dataMedia(d), "${num(Unidades.kg(valores[i]), 1)} ${Unidades.uKg}") }
             }
         }

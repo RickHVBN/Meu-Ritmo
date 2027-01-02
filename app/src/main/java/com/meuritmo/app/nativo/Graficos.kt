@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,8 +22,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import kotlin.math.roundToInt
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -159,36 +164,62 @@ internal fun FaixasDeCoracao(dia: CoracaoDia, blocos: Int, cor: Color, modifier:
     }
 }
 
-/** Linha suave com área, dos cartões de sinais vitais. */
+/** Linha suave com área, dos cartões de sinais vitais. Toque mostra o valor do ponto. */
 @Composable
 internal fun Linha(valores: List<Double>, cor: Color, modifier: Modifier) {
-    Canvas(modifier) {
-        if (valores.isEmpty()) return@Canvas
-        val menor = valores.min()
-        val maior = valores.max()
-        val sx = size.width / 300f
-        val sy = size.height / 74f
-        val pontos = valores.mapIndexed { i, v ->
-            val x = if (valores.size > 1) 8f + i * 280f / (valores.size - 1) else 150f
-            val y = if (maior == menor) 35f else (62 - (v - menor) / (maior - menor) * 52).toFloat()
-            Offset(x * sx, y * sy)
-        }
-        val curva = Path().apply {
-            moveTo(pontos[0].x, pontos[0].y)
-            for (i in 1 until pontos.size) {
-                val meio = (pontos[i - 1].x + pontos[i].x) / 2
-                cubicTo(meio, pontos[i - 1].y, meio, pontos[i].y, pontos[i].x, pontos[i].y)
+    var tocado by remember(valores) { mutableStateOf<Int?>(null) }
+    Box(modifier) {
+        Canvas(Modifier.fillMaxSize().pointerInput(valores) {
+            detectTapGestures { toque ->
+                if (valores.size < 2) tocado = 0
+                else tocado = ((toque.x / size.width) * (valores.size - 1)).roundToInt().coerceIn(0, valores.lastIndex)
             }
+        }) {
+            val validos = valores.mapIndexedNotNull { i, v -> if (v.isNaN()) null else i to v }
+            if (validos.isEmpty()) return@Canvas
+            val menor = validos.minOf { it.second }
+            val maior = validos.maxOf { it.second }
+            val sx = size.width / 300f
+            val sy = size.height / 74f
+            fun ponto(i: Int, v: Double): Offset {
+                val x = if (valores.size > 1) 8f + i * 280f / (valores.size - 1) else 150f
+                val y = if (maior == menor) 35f else (62 - (v - menor) / (maior - menor) * 52).toFloat()
+                return Offset(x * sx, y * sy)
+            }
+            val grupos = mutableListOf<MutableList<Pair<Int, Double>>>()
+            validos.forEach { item ->
+                val atual = grupos.lastOrNull()
+                if (atual == null || item.first != atual.last().first + 1) grupos.add(mutableListOf(item))
+                else atual.add(item)
+            }
+            grupos.forEach { grupo ->
+                val pontos = grupo.map { ponto(it.first, it.second) }
+                if (pontos.size == 1) {
+                    drawCircle(cor, 4.5.dp.toPx(), pontos[0])
+                    return@forEach
+                }
+                val curva = Path().apply {
+                    moveTo(pontos[0].x, pontos[0].y)
+                    for (i in 1 until pontos.size) {
+                        val meio = (pontos[i - 1].x + pontos[i].x) / 2
+                        cubicTo(meio, pontos[i - 1].y, meio, pontos[i].y, pontos[i].x, pontos[i].y)
+                    }
+                }
+                val area = Path().apply {
+                    addPath(curva)
+                    lineTo(pontos.last().x, size.height)
+                    lineTo(pontos[0].x, size.height)
+                    close()
+                }
+                drawPath(area, cor.copy(alpha = 0.18f))
+                drawPath(curva, cor, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round))
+                drawCircle(cor, 4.5.dp.toPx(), pontos.last())
+            }
+            tocado?.let { i -> if (!valores[i].isNaN()) drawCircle(cor, 6.dp.toPx(), ponto(i, valores[i])) }
         }
-        val area = Path().apply {
-            addPath(curva)
-            lineTo(pontos.last().x, size.height)
-            lineTo(pontos[0].x, size.height)
-            close()
+        tocado?.let { i ->
+            if (!valores[i].isNaN()) Texto(num(valores[i], 1), Letra.nota, cor, Modifier.align(Alignment.BottomStart))
         }
-        drawPath(area, cor.copy(alpha = 0.18f))
-        drawPath(curva, cor, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round))
-        drawCircle(cor, 4.5.dp.toPx(), pontos.last())
     }
 }
 

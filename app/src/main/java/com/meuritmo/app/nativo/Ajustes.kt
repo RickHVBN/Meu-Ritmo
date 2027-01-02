@@ -128,6 +128,13 @@ internal fun PaginaDeAjuste(
     lendoSaude: Boolean = false, andamentoSaude: String = "", dados: DadosNativos? = null,
     aoImportar: () -> Unit = {}
 ) {
+    var anterior by remember(id) { mutableStateOf<String?>(null) }
+    var salvo by remember(id) { mutableStateOf(false) }
+    val mudarComAviso: ((JSONObject) -> Unit) -> Unit = { mudar ->
+        if (dados != null) anterior = dados.estado().toString()
+        mudarEstado(mudar)
+        salvo = dados != null
+    }
     Colunas(colunas = 1) {
         Inteira {
             Voltar(voltar = voltar)
@@ -135,26 +142,42 @@ internal fun PaginaDeAjuste(
         }
         Bloco {
             when (id) {
-                "aparencia" -> Temas(registros, mudarEstado, ir)
-                "personalizacao" -> Personalizacao(registros, mudarEstado)
-                "animacoes" -> Animacoes(registros, mudarEstado)
+                "aparencia" -> Temas(registros, mudarComAviso, ir)
+                "personalizacao" -> Personalizacao(registros, mudarComAviso)
+                "animacoes" -> Animacoes(registros, mudarComAviso)
                 "idioma" -> Opcoes(listOf("sistema" to t("Seguir o celular"), "pt" to t("Português"), "en" to "English", "es" to "Español"), Idioma.escolha) { sistema.mudarIdioma(it) }
-                "metas" -> Metas(registros, mudarEstado)
-                "corpo" -> PerfilCorporal(registros, mudarEstado)
-                "recup" -> Recuperacao(registros, mudarEstado)
-                "fav" -> Favorita(registros, mudarEstado)
-                "broto" -> AjustesDoBroto(registros, mudarEstado, ir)
-                "privacidade" -> Privacidade(registros, mudarEstado, ir)
-                "conexao" -> Conexao(registros, sistema, mudarEstado, lendoSaude, andamentoSaude)
+                "metas" -> Metas(registros, mudarComAviso)
+                "corpo" -> PerfilCorporal(registros, mudarComAviso)
+                "recup" -> Recuperacao(registros, mudarComAviso)
+                "fav" -> Favorita(registros, mudarComAviso)
+                "broto" -> AjustesDoBroto(registros, mudarComAviso, ir)
+                "privacidade" -> Privacidade(registros, mudarComAviso, ir)
+                "conexao" -> Conexao(registros, sistema, mudarComAviso, lendoSaude, andamentoSaude)
                 "dados" -> if (dados != null) ImportarDados(dados, sistema, aoImportar) else Importar(sistema)
                 "backup" -> Backup(sistema)
                 "armaz" -> if (dados != null) Armazenamento(registros, dados, sistema, aoImportar) else Armazenamento(registros, null, sistema, aoImportar)
-                "lembretes" -> Notificacoes(registros, sistema, mudarEstado)
-                "unid" -> UnidadesDeMedida(registros, mudarEstado)
+                "lembretes" -> Notificacoes(registros, sistema, mudarComAviso)
+                "unid" -> UnidadesDeMedida(registros, mudarComAviso)
                 "versao" -> Sobre(sistema) { ir("cfg/politicas") }
                 "politicas" -> PoliticaELicenca()
                 "termos" -> TermosAceitos()
                 else -> ir("cfg")
+            }
+        }
+        if (salvo && dados != null && anterior != null) Inteira {
+            val cores = LocalCores.current
+            Row(
+                Modifier.fillMaxWidth().padding(top = 12.dp).clip(RoundedCornerShape(12.dp)).background(cores.texto).padding(start = 18.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Texto(t("Alteração salva"), Letra.apoio, cores.fundo)
+                Texto(t("Desfazer"), Letra.botao, cores.fundo, Modifier.clickable {
+                    val copia = anterior ?: return@clickable
+                    dados.gravarEstado(JSONObject(copia))
+                    salvo = false
+                    aoImportar()
+                }.padding(horizontal = 12.dp, vertical = 10.dp))
             }
         }
     }
@@ -187,19 +210,19 @@ private fun Temas(registros: Registros, mudarEstado: ((JSONObject) -> Unit) -> U
 @Composable
 private fun Personalizacao(registros: Registros, mudarEstado: ((JSONObject) -> Unit) -> Unit) {
     val prefs = registros.prefs
-    Secao(t("Tamanho da tela"))
+    Secao(t("Tamanho do texto"))
     Opcoes(listOf("1.0" to t("Normal"), "1.1" to t("Grande"), "1.2" to t("Muito grande")), "%.1f".format(java.util.Locale.US, prefs.tamanhoTela)) {
         mudarGrupo(mudarEstado, "visual", "texto", it.toDouble())
-    }
-    Secao(t("Barra de navegação"))
-    Opcoes(listOf("icones" to t("Só ícones"), "ambos" to t("Nome na aba ativa"), "nomes" to t("Só nomes")), prefs.barra) { v -> mudarEstado { it.put("barra", v) } }
-    Secao(t("Ao rolar a tela"))
-    Opcoes(listOf("0" to t("Manter a barra visível"), "1" to t("Esconder ao descer, mostrar ao subir")), if (prefs.escondeBarra) "1" else "0") { v ->
-        mudarEstado { it.put("navEsconde", v.toInt()) }
     }
     Secao(t("Gestos"))
     Chave(t("Deslizar para voltar"), t("Deslize para a direita nas telas internas."), prefs.gestoVoltar, RoundedCornerShape(20.dp)) { ligado ->
         mudarGrupo(mudarEstado, "visual", "gesto", ligado)
+    }
+    Secao(t("Barra de navegação"))
+    Opcoes(listOf("icones" to t("Só ícones"), "ambos" to t("Nome na aba ativa"), "nomes" to t("Só nomes (desliza para o lado)")), prefs.barra) { v -> mudarEstado { it.put("barra", v) } }
+    Secao(t("Ao rolar a tela"))
+    Opcoes(listOf("0" to t("Manter a barra visível"), "1" to t("Esconder ao descer, mostrar ao subir")), if (prefs.escondeBarra) "1" else "0") { v ->
+        mudarEstado { it.put("navEsconde", v.toInt()) }
     }
     Secao(t("Atualização dos widgets"))
     val intervalo = registros.estado.opt("motorWidgets")?.toString()?.toIntOrNull()?.takeIf { it == 30 || it == 60 || it == 300 } ?: 30
@@ -207,6 +230,12 @@ private fun Personalizacao(registros: Registros, mudarEstado: ((JSONObject) -> U
         mudarEstado { it.put("motorWidgets", v.toInt()) }
     }
     Paragrafo(t("O Resumo atualiza os cartões quando entra dado novo, no intervalo escolhido. Se nenhum dado novo entrou, a atualização para e só volta quando entrar algo novo."))
+    val ritmo = when (intervalo) {
+        60 -> t("1 minuto")
+        300 -> t("5 minutos")
+        else -> t("30 segundos")
+    }
+    Paragrafo(t("Conferindo a cada %s.", ritmo))
 }
 
 @Composable
@@ -696,12 +725,8 @@ private fun Armazenamento(registros: Registros, dados: DadosNativos?, sistema: S
     Cartao(cor = cores.recipiente) {
         Texto(t("Arquivos com os registros"), Letra.nota, cores.suave)
         Texto(Formatter.formatShortFileSize(contexto, bytes), Letra.numero(44f), cores.primario)
-        Texto(if (medidas.isEmpty()) t("Sem registros") else t("De %s a %s", dataCompleta(registros.primeiroDia), dataCompleta(registros.ultimoDia)), Letra.apoio)
-    }
-    Secao(t("Registros por medida"))
-    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
         val datasExame = (0 until registros.exames.length()).mapNotNull { registros.exames.optJSONArray(it)?.optString(0) }.filter { it.isNotEmpty() }.toSet().size
-        val todas = medidas + listOf(
+        val outros = listOf(
             "Noites de sono com detalhes" to registros.diasComNoite.size,
             "Dias com batimentos ao longo do dia" to registros.diasComHrday(),
             "Treinos" to registros.treinos.size,
@@ -710,8 +735,36 @@ private fun Armazenamento(registros: Registros, dados: DadosNativos?, sistema: S
             "Eletrocardiogramas" to registros.ecgs().size,
             "Vacinas" to vacinas(registros).size
         ).filter { it.second > 0 }
-        todas.forEachIndexed { i, (nome, n) ->
-            Row(Modifier.fillMaxWidth().clip(cantoDeGrupo(i, todas.size, 20.dp, 4.dp)).background(cores.cartao).padding(horizontal = 16.dp, vertical = 12.dp)) {
+        val total = medidas.sumOf { it.second } + outros.sumOf { it.second }
+        Linha2(t("Registros"), num(total.toDouble()))
+        Texto(if (medidas.isEmpty()) t("Sem registros") else t("De %s a %s", dataCompleta(registros.primeiroDia), dataCompleta(registros.ultimoDia)), Letra.apoio)
+        Paragrafo(t("Tamanhos aproximados. Os ajustes e os dados importados ficam neste aparelho."))
+    }
+    Secao(t("Registros por medida"))
+    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        if (medidas.isEmpty()) Texto(t("Nenhum registro."), Letra.apoio, cores.suave)
+        medidas.forEachIndexed { i, (nome, n) ->
+            Row(Modifier.fillMaxWidth().clip(cantoDeGrupo(i, medidas.size, 20.dp, 4.dp)).background(cores.cartao).padding(horizontal = 16.dp, vertical = 12.dp)) {
+                Texto(t(nome), modifier = Modifier.weight(1f))
+                Texto(num(n.toDouble()), Letra.corpo.copy(peso = 700))
+            }
+        }
+    }
+    Secao(t("Outros registros"))
+    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        val datasExame = (0 until registros.exames.length()).mapNotNull { registros.exames.optJSONArray(it)?.optString(0) }.filter { it.isNotEmpty() }.toSet().size
+        val outros = listOf(
+            "Noites de sono com detalhes" to registros.diasComNoite.size,
+            "Dias com batimentos ao longo do dia" to registros.diasComHrday(),
+            "Treinos" to registros.treinos.size,
+            "Datas de exames" to datasExame,
+            "Resultados de exames" to registros.exames.length(),
+            "Eletrocardiogramas" to registros.ecgs().size,
+            "Vacinas" to vacinas(registros).size
+        ).filter { it.second > 0 }
+        if (outros.isEmpty()) Texto(t("Nenhum registro."), Letra.apoio, cores.suave)
+        outros.forEachIndexed { i, (nome, n) ->
+            Row(Modifier.fillMaxWidth().clip(cantoDeGrupo(i, outros.size, 20.dp, 4.dp)).background(cores.cartao).padding(horizontal = 16.dp, vertical = 12.dp)) {
                 Texto(t(nome), modifier = Modifier.weight(1f))
                 Texto(num(n.toDouble()), Letra.corpo.copy(peso = 700))
             }
