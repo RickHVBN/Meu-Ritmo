@@ -46,7 +46,7 @@ internal val metasDiarias = listOf(
     MetaDiaria("kcal", "Calorias ativas", "kcal", 50.0, 0, true)
 )
 
-private data class Recorde(val nome: String, val detalhe: String, val valor: String, val dia: String)
+private data class Recorde(val nome: String, val detalhe: String, val valor: String, val dia: String, val treino: String = "")
 
 private fun recordes(r: Registros): List<Recorde> {
     fun topo(chave: String) = r.serie(chave).entries.maxByOrNull { it.value }
@@ -61,7 +61,7 @@ private fun recordes(r: Registros): List<Recorde> {
     noDia("Mais calorias ativas", "kcal") { "${num(Unidades.kcal(it))} ${Unidades.uKcal}" }
     fun treino(nome: String, medida: (JSONArray) -> Double, formato: (Double) -> String) {
         val w = maior(medida)
-        lista.add(Recorde(nome, w?.let { "${it.optString(1)}, ${dataCompleta(it.optString(0))}" } ?: t("sem registro"), w?.let { formato(medida(it)) } ?: "–", w?.optString(0) ?: ""))
+        lista.add(Recorde(nome, w?.let { "${it.optString(1)}, ${dataCompleta(it.optString(0))}" } ?: t("sem registro"), w?.let { formato(medida(it)) } ?: "–", w?.optString(0) ?: "", w?.let { chaveDoTreino(it) } ?: ""))
     }
     treino("Treino mais longo", { it.optDouble(2, 0.0) }) { "${num(it)} min" }
     treino("Maior distância em um treino", { it.optJSONObject(5)?.optDouble("km", 0.0) ?: 0.0 }) { "${num(Unidades.km(it), 2)} ${Unidades.uKm}" }
@@ -73,7 +73,7 @@ private fun valorDaMeta(chave: String, v: Double?) = if (chave == "kcal") Unidad
 private fun unidadeDaMeta(m: MetaDiaria) = if (m.chave == "kcal") Unidades.uKcal else t(m.unidade)
 
 @Composable
-internal fun TelaMetas(registros: Registros, dia: String, mudarDia: (String) -> Unit, ajustar: () -> Unit) {
+internal fun TelaMetas(registros: Registros, dia: String, mudarDia: (String) -> Unit, abrirTreino: (String) -> Unit = {}, ajustar: () -> Unit) {
     val cores = LocalCores.current
     val dias = seteDias(dia)
     Colunas {
@@ -81,7 +81,7 @@ internal fun TelaMetas(registros: Registros, dia: String, mudarDia: (String) -> 
             Titulo(t("Metas"))
             SeletorDia(dia, registros.diasNavegaveis, mudarDia)
         }
-        CartaoDeRecordes(registros, mudarDia)
+        CartaoDeRecordes(registros, mudarDia, abrirTreino)
         metasDiarias.forEach { m ->
             val v = registros.valor(m.chave, dia)
             val alvo = registros.meta(m.chave)
@@ -137,7 +137,7 @@ internal fun TelaMetas(registros: Registros, dia: String, mudarDia: (String) -> 
 }
 
 @Composable
-private fun CartaoDeRecordes(registros: Registros, irAoDia: (String) -> Unit) {
+private fun CartaoDeRecordes(registros: Registros, irAoDia: (String) -> Unit, abrirTreino: (String) -> Unit) {
     val cores = LocalCores.current
     val lista = recordes(registros)
     val passos = registros.serie("steps").entries.maxByOrNull { it.value }
@@ -150,7 +150,9 @@ private fun CartaoDeRecordes(registros: Registros, irAoDia: (String) -> Unit) {
             lista.forEachIndexed { i, rec ->
                 Row(
                     Modifier.fillMaxWidth().clip(cantoDeGrupo(i, lista.size, 20.dp, 8.dp)).background(fundo)
-                        .clickable(enabled = rec.dia.isNotEmpty()) { irAoDia(rec.dia) }.padding(horizontal = 16.dp, vertical = 12.dp),
+                        .clickable(enabled = rec.dia.isNotEmpty() || rec.treino.isNotEmpty()) {
+                            if (rec.treino.isNotEmpty()) abrirTreino(rec.treino) else irAoDia(rec.dia)
+                        }.padding(horizontal = 16.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(Modifier.weight(1f)) {

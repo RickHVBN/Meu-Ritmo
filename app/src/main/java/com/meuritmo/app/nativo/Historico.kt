@@ -145,7 +145,16 @@ internal fun TelaHistorico(registros: Registros, chave: String, mudarDia: (Strin
                     val ant = ym.minusMonths(1)
                     if (ant.toString() >= primeiro.take(7)) { mes = ant.toString(); escolhido = serie.keys.lastOrNull { it.startsWith(mes) } ?: escolhido }
                 }.padding(8.dp))
-                Texto(mesAno(ym.atDay(1).toString()), Letra.cartao)
+                val contextoMes = androidx.compose.ui.platform.LocalContext.current
+                Texto(mesAno(ym.atDay(1).toString()), Letra.cartao, modifier = Modifier.clickable {
+                    android.app.DatePickerDialog(contextoMes, { _, ano, mesEscolhido, _ ->
+                        val novo = "%04d-%02d".format(ano, mesEscolhido + 1)
+                        if (novo >= primeiro.take(7) && novo <= ultimo.take(7)) {
+                            mes = novo
+                            escolhido = serie.keys.lastOrNull { it.startsWith(mes) } ?: escolhido
+                        }
+                    }, ym.year, ym.monthValue - 1, 1).show()
+                })
                 Texto("›", Letra.botao, cores.primario, Modifier.clickable {
                     val prox = ym.plusMonths(1)
                     if (prox.toString() <= ultimo.take(7)) { mes = prox.toString(); escolhido = serie.keys.lastOrNull { it.startsWith(mes) } ?: escolhido }

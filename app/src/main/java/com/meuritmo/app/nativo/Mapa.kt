@@ -76,7 +76,7 @@ internal fun MapaDoPercurso(pontos: List<Pair<Double, Double>>) {
     }
     Texto(
         if (falhou) t("O fundo do mapa não carregou. O trajeto continua visível.")
-        else t("Verde é o início e vermelho o fim."),
+        else t("Verde é o início e vermelho o fim. © OpenStreetMap © CARTO"),
         Letra.nota, cores.suave, Modifier.padding(top = 6.dp)
     )
 }

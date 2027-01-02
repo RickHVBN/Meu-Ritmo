@@ -26,7 +26,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import android.app.DatePickerDialog
 import org.json.JSONObject
 import java.time.LocalDate
 import kotlin.math.max
@@ -100,12 +102,21 @@ internal fun TelaHidratacao(
     Cartao {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Texto("‹", Letra.botao, LocalCores.current.primario, Modifier.clickable { dia = escolhido.minusDays(1).toString() }.padding(8.dp))
-            Texto(if (dia == hoje.toString()) t("Hoje") else dataCompleta(dia), Letra.cartao)
+            val contextoDia = LocalContext.current
+            Texto(if (dia == hoje.toString()) t("Hoje") else dataCompleta(dia), Letra.cartao, modifier = Modifier.clickable {
+                DatePickerDialog(contextoDia, { _, ano, mes, diaDoMes ->
+                    val escolhida = "%04d-%02d-%02d".format(ano, mes + 1, diaDoMes)
+                    if (escolhida <= hoje.toString()) dia = escolhida
+                }, escolhido.year, escolhido.monthValue - 1, escolhido.dayOfMonth).apply {
+                    datePicker.maxDate = hoje.atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+                }.show()
+            })
             Texto("›", Letra.botao, if (dia >= hoje.toString()) LocalCores.current.suave else LocalCores.current.primario, Modifier.clickable(enabled = dia < hoje.toString()) { dia = escolhido.plusDays(1).toString() }.padding(8.dp))
         }
         Texto("${num(bebida.toDouble())} ml", Letra(36f, 44f, 800))
         Texto(t("de %s ml", num(meta.toDouble())), Letra.apoio, LocalCores.current.suave)
         Texto("${if (meta > 0) (bebida * 100 / meta) else 0}%", Letra.apoio, LocalCores.current.suave)
+        Onda(if (meta > 0) bebida.toFloat() / meta else 0f, LocalCores.current.primario, Modifier.padding(top = 8.dp))
         if (bebida >= meta) Texto(t("Meta batida"), Letra.botao, LocalCores.current.bom, Modifier.padding(top = 6.dp))
         val copos = coposDaAgua(registros)
         copos.chunked(2).forEach { linha ->
@@ -182,7 +193,11 @@ internal fun TelaHidratacao(
                 Box(Modifier.weight(1f).height(16.dp).clip(RoundedCornerShape(4.dp)).background(Color(tom)))
             }
         }
-        Paragrafo(t("A meta conta só o que você registra. Fonte: EFSA."))
+        val contextoEfsa = androidx.compose.ui.platform.LocalContext.current
+        Paragrafo(t("A meta conta só o que você registra."))
+        Texto(t("Fonte: EFSA"), Letra.botao, LocalCores.current.primario, Modifier.clickable {
+            contextoEfsa.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://www.efsa.europa.eu/en/efsajournal/pub/1459")))
+        }.padding(top = 4.dp))
     }
     Spacer(Modifier.height(12.dp))
     Aviso(t("Exagerar também faz mal. Quem tem doença renal ou cardíaca deve seguir o limite indicado pelo médico."))

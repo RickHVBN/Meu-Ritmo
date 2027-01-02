@@ -244,11 +244,20 @@ internal fun TelaPai(registros: Registros, dia: String, mudarDia: (String) -> Un
                 t("Por que no máximo 75 num dia?") to t("Para o 100 não caber numa sessão só. A NTNU publica esse teto. Passar muito de um dia não é o objetivo."),
                 t("Por que a mesma corrida vale diferente?") to t("A conta usa a sua idade, o seu sexo, o repouso e a máxima, e o PAI que você já tem na semana. Outra pessoa tem outros números."),
                 t("Isso é o PAI da NTNU?") to t("Não. A fórmula oficial não é pública. Aqui é uma estimativa com as mesmas regras visíveis: 7 dias, teto de 75, referência de 100, e menos pontos quando a semana já subiu.") +
-                    " ${t(sexo)} " + t("Repouso usado: %d bpm. Máxima usada: %d bpm.", repouso, maxima) + (idade?.let { " " + t("Idade: %d anos.", it) } ?: ""),
+                    " ${t(sexo)} " + t("Repouso usado: %d bpm. Máxima usada: %d bpm.", repouso, maxima) + (idade?.let { " " + t("Idade: %d anos.", it) } ?: "") + " " + t("Dá para ajustar em Ajustes, Perfil corporal."),
                 t("O que a pesquisa mostrou?") to t("No material do CERG, na NTNU, manter cerca de 100 PAI em 7 dias aparece associado a menor risco cardiovascular naquelas populações. Isso não prevê o seu caso e este app não soma anos de vida.")
             )
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 perguntas.forEachIndexed { i, (q, resposta) -> Pergunta(q, resposta, cantoDeGrupo(i, perguntas.size, 20.dp, 6.dp)) }
+            }
+            val contextoPai = androidx.compose.ui.platform.LocalContext.current
+            Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Texto(t("PAI na NTNU"), Letra.botao, cores.primario, Modifier.clickable {
+                    contextoPai.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://www.ntnu.edu/cerg/personal-activity-intelligence")))
+                })
+                Texto(t("Calculadora de aptidão"), Letra.botao, cores.primario, Modifier.clickable {
+                    contextoPai.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://www.ntnu.edu/cerg/vo2max")))
+                })
             }
             Espaco()
             Alerta(t("Dor no peito, falta de ar ou desmaio: ligue 192."))

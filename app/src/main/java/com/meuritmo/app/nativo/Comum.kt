@@ -14,12 +14,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -88,21 +92,36 @@ internal fun Cabecalho(titulo: String, apoio: String = "") {
     }
 }
 
-/** "Saiba mais" que abre no próprio cartão. */
+/** "Saiba mais" abre a folha de baixo, como no HTML. */
 @Composable
 internal fun SaibaMais(titulo: String, modifier: Modifier = Modifier, conteudo: @Composable () -> Unit) {
     val cores = LocalCores.current
     var aberto by rememberSaveable(titulo) { mutableStateOf(false) }
     Column(modifier.fillMaxWidth()) {
         Row(
-            Modifier.fillMaxWidth().clickable { aberto = !aberto }.semantics { stateDescription = if (aberto) "aberto" else "fechado" }
+            Modifier.fillMaxWidth().clickable { aberto = true }.semantics { stateDescription = if (aberto) "aberto" else "fechado" }
                 .padding(vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Texto(titulo, Letra.botao, cores.primario, Modifier.weight(1f))
-            Simbolo(if (aberto) Simbolos.REMOVE else Simbolos.ADD, cores.primario, 20.dp)
+            Simbolo(Simbolos.ADD, cores.primario, 20.dp)
         }
-        if (aberto) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { conteudo() }
+    }
+    if (aberto) Dialog(onDismissRequest = { aberto = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 12.dp).clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+                .background(cores.cartao).padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 20.dp)
+        ) {
+            Box(Modifier.align(Alignment.CenterHorizontally).padding(vertical = 8.dp).size(width = 32.dp, height = 4.dp).clip(RoundedCornerShape(999.dp)).background(cores.suave))
+            Texto(titulo, Letra.cartao, modifier = Modifier.padding(bottom = 12.dp))
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) { conteudo() }
+            Box(
+                Modifier.fillMaxWidth().padding(top = 12.dp).height(44.dp).clip(RoundedCornerShape(999.dp)).background(cores.primario).clickable { aberto = false },
+                contentAlignment = Alignment.Center
+            ) { Texto(t("Fechar"), Letra.botao, cores.sobrePrimario) }
+        }
+        }
     }
 }
 

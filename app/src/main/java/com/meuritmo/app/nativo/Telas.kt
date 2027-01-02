@@ -18,11 +18,17 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -342,6 +348,8 @@ internal fun Nutricao(registros: Registros, dia: String, agua: (Int) -> Unit, mu
     val alvo = registros.metaAgua()
     val parte = if (alvo > 0) bebida.toFloat() / alvo else 0f
     var calculo by remember { mutableStateOf(false) }
+    var editarMeta by remember { mutableStateOf(false) }
+    var metaTexto by remember(alvo) { mutableStateOf(alvo.toString()) }
     Colunas {
         Inteira { Titulo(t("Nutrição")) }
         Cartao {
@@ -365,7 +373,7 @@ internal fun Nutricao(registros: Registros, dia: String, agua: (Int) -> Unit, mu
                         Spacer(Modifier.width(8.dp))
                         Texto(
                             "${num(alvo.toDouble())} ml", Letra.corpo.copy(peso = 850), cores.sobreRecipiente,
-                            Modifier.background(cores.recipiente, RoundedCornerShape(999.dp)).padding(horizontal = 14.dp, vertical = 12.dp),
+                            Modifier.background(cores.recipiente, RoundedCornerShape(999.dp)).clickable { editarMeta = true }.padding(horizontal = 14.dp, vertical = 12.dp),
                             linhas = 1
                         )
                     }
@@ -384,6 +392,49 @@ internal fun Nutricao(registros: Registros, dia: String, agua: (Int) -> Unit, mu
                 BotaoTonal(t("Desfazer %d ml", copos.first().second), Modifier.weight(1f)) { agua(-copos.first().second) }
                 BotaoTonal(t("Editar copos"), Modifier.weight(1f)) { ir("agua") }
             }
+        }
+        if (editarMeta) Cartao {
+            Texto(t("Meta diária de água"), Letra.cartao)
+            BasicTextField(
+                metaTexto, { metaTexto = it.filter(Char::isDigit).take(4) },
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                textStyle = TextStyle(color = cores.texto),
+                cursorBrush = SolidColor(cores.primario),
+                decorationBox = { inner ->
+                    Column {
+                        Texto(t("Meta (ml)"), Letra.nota, cores.suave)
+                        inner()
+                    }
+                }
+            )
+            val metaNumero = metaTexto.toIntOrNull()
+            Texto(
+                if (metaNumero != null && metaNumero in 500..6000) t("cerca de %d copos de 200 ml", (metaNumero / 200.0).roundToInt())
+                else t("Use um valor entre 500 e 6.000 ml."),
+                Letra.nota, cores.suave, Modifier.padding(top = 6.dp)
+            )
+            Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(1500, 2000, 2500, 3000).forEach { valor ->
+                    BotaoTonal(valor.toString(), Modifier.weight(1f)) { metaTexto = valor.toString() }
+                }
+            }
+            Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                BotaoTonal("−100", Modifier.weight(1f)) { metaTexto = ((metaTexto.toIntOrNull() ?: alvo) - 100).coerceIn(500, 6000).toString() }
+                BotaoTonal("+100", Modifier.weight(1f)) { metaTexto = ((metaTexto.toIntOrNull() ?: alvo) + 100).coerceIn(500, 6000).toString() }
+            }
+            BotaoTonal(t("Calcular pela minha rotina"), Modifier.fillMaxWidth().padding(top = 8.dp)) { editarMeta = false; calculo = true }
+            BotaoTonal(t("Salvar"), Modifier.fillMaxWidth().padding(top = 8.dp), preenchido = true) {
+                val nova = metaTexto.toIntOrNull()
+                if (nova != null && nova in 500..6000) {
+                    mudarEstado { estado ->
+                        val agua = estado.optJSONObject("agua") ?: JSONObject().put("d", JSONObject())
+                        agua.put("meta", nova)
+                        estado.put("agua", agua)
+                    }
+                    editarMeta = false
+                }
+            }
+            BotaoTonal(t("Cancelar"), Modifier.fillMaxWidth().padding(top = 8.dp)) { editarMeta = false }
         }
         ConviteDaAgua(registros, mudarEstado) { calculo = true }
         if (calculo) CalculoDaAgua(registros, mudarEstado) { calculo = false }
@@ -482,13 +533,33 @@ private fun Composicao(registros: Registros, dia: String, kg: Double, abrir: () 
 
 @Composable
 private fun Gota(parte: Float, cor: Color, modifier: Modifier) {
+    val nivel by androidx.compose.animation.core.animateFloatAsState(parte.coerceIn(0f, 1f), LocalFisica.current.lenta(), label = "agua")
+    var tempo by remember { mutableLongStateOf(0L) }
+    val fisica = LocalFisica.current
+    LaunchedEffect(fisica.ligada) {
+        if (fisica.ligada) while (true) androidx.compose.runtime.withFrameMillis { tempo = it }
+    }
     Canvas(modifier) {
         val gota = PathParser().parsePathString("M66 0C92 36 132 74 132 108a66 64 0 0 1-132 0C0 74 40 36 66 0Z").toPath()
         scale(size.width / 132f, size.height / 172f, pivot = Offset.Zero) {
             drawPath(gota, cor.copy(alpha = 0.16f))
             clipPath(gota) {
-                val nivel = 172f * parte.coerceIn(0f, 1f)
-                drawRect(cor, Offset(0f, 172f - nivel), Size(132f, nivel))
+                val cheio = 172f * nivel
+                val topo = 172f - cheio
+                drawRect(cor, Offset(0f, topo), Size(132f, cheio))
+                val onda = androidx.compose.ui.graphics.Path()
+                val fase = if (fisica.ligada) (tempo % 4000) / 4000f * 50f else 0f
+                onda.moveTo(-50f, topo)
+                var x = -50f
+                while (x <= 182f) {
+                    val y = topo + 5f * kotlin.math.sin(((x + fase) / 50f) * (2f * Math.PI.toFloat()))
+                    onda.lineTo(x, y)
+                    x += 2f
+                }
+                onda.lineTo(182f, 172f)
+                onda.lineTo(-50f, 172f)
+                onda.close()
+                drawPath(onda, cor)
             }
         }
     }

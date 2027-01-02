@@ -253,6 +253,7 @@ private fun Navegacao(
                 ) {
                     key(idioma, aba, area, treinosAbertos, sub) {
                         if (sub == "boasvindas") TelaBoasVindas(dados, registros, aoAtualizar, ::voltar)
+                        else if (sub.startsWith("mente/player/")) TelaRespirar(registros, dia, sub.removePrefix("mente/player/"), ::voltar, mudarEstado)
                         else LazyColumn(
                             Modifier.widthIn(max = if (treinosAbertos) 720.dp else 1100.dp).fillMaxSize().padding(start = if (deitado) 92.dp else 0.dp),
                             state = lista,
@@ -281,7 +282,7 @@ private fun Navegacao(
                 }
             }
             val rolagem = { lista.firstVisibleItemIndex * 10000 + lista.firstVisibleItemScrollOffset }
-            if (sub == "boasvindas") Unit
+            if (sub == "boasvindas" || sub.startsWith("mente/player/")) Unit
             else if (deitado) Box(
                 Modifier.align(Alignment.CenterStart).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Start + WindowInsetsSides.Vertical))
                     .padding(start = 10.dp, top = 6.dp, bottom = 6.dp).offset(x = recuo)
@@ -359,7 +360,7 @@ private fun TelaDaAba(
         aba == "perfil" -> Perfil(registros, dados, ir)
         aba == "cfg" -> Ajustes(ir)
         aba == "trend" -> TelaTendencias(registros, ir)
-        aba == "conq" -> TelaMetas(registros, dia, mudarDia) { ir("cfg/metas") }
+        aba == "conq" -> TelaMetas(registros, dia, mudarDia, { ir("treino/$it") }) { ir("cfg/metas") }
         else -> Resumo(registros, colunasDoInicio, ir, { ir("widgets") }) { ir("broto") }
     }
 }

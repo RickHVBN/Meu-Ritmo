@@ -35,9 +35,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
@@ -543,6 +546,12 @@ internal fun TelaRitmoLivre(registros: Registros, voltar: () -> Unit, ir: (Strin
         Cartao {
             Texto(t("Padrão"), Letra.nota, LocalCores.current.suave)
             Texto(padrao.filter { it > 0 }.joinToString(" · ").ifEmpty { "—" }, Letra.cartao)
+            val topo = padrao.maxOrNull()?.coerceAtLeast(1) ?: 1
+            Row(Modifier.fillMaxWidth().height(72.dp).padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
+                padrao.forEach { segundos ->
+                    Box(Modifier.weight(1f).height((8 + 56 * segundos / topo).dp).clip(RoundedCornerShape(8.dp)).background(LocalCores.current.primario))
+                }
+            }
         }
         nomes.forEachIndexed { i, nome ->
             Cartao {
@@ -636,46 +645,69 @@ internal fun TelaRespirar(registros: Registros, dia: String, id: String, voltar:
         }
     }
 
-    Colunas(colunas = 1) {
-        Inteira {
-            Voltar(voltar = voltar)
-            Titulo(t(ex.nome))
+    val sopro = if (!rodando) 0.15f else if (fase.first == "Inspire") 0.15f + 0.7f * suave else if (fase.first == "Solte") 0.85f - 0.7f * suave else 0.5f
+    Column(
+        Modifier.fillMaxSize().background(Color(0xFF16141C)).padding(horizontal = 24.dp, vertical = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.SpaceBetween
+    ) {
+        Texto(
+            t("Fechar"), Letra.botao, Color.White,
+            Modifier.align(Alignment.Start).clip(RoundedCornerShape(999.dp)).background(Color(0x1FFFFFFF)).clickable(onClick = voltar)
+                .padding(horizontal = 16.dp, vertical = 10.dp)
+        )
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Texto(if (rodando) t(ex.nome) else fases.joinToString(" · ") { it.second.toString() }, Letra.apoio, Color.White.copy(alpha = 0.78f))
+            Texto(
+                when {
+                    acabou -> t("Concluído")
+                    rodando -> t(fase.first)
+                    else -> t(ex.nome)
+                },
+                Letra(44f, 48f, 820, 128f, 100f), Color.White, Modifier.padding(top = 4.dp), alinhar = TextAlign.Center
+            )
         }
-        Cartao(cor = corDoBroto(ex.humor)) {
-            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                Broto("medita", 148.dp, Modifier.graphicsLayer { scaleX = escala; scaleY = escala }, descricao = t(ex.nome))
-                Texto(
-                    when {
-                        acabou -> t("Concluído")
-                        rodando -> t(fase.first)
-                        else -> t(ex.nome)
-                    },
-                    Letra.cartao, Color.White, Modifier.padding(top = 12.dp)
+        Box(Modifier.size(240.dp), contentAlignment = Alignment.Center) {
+            Canvas(Modifier.fillMaxSize()) {
+                val raio = size.minDimension * (0.34f + sopro * 0.12f)
+                drawCircle(Color(0xFF8B78E6).copy(alpha = 0.18f + sopro * 0.28f), raio)
+                if (rodando) drawArc(
+                    Color.White.copy(alpha = 0.85f), -90f, 360f * qtd, false,
+                    Offset(8.dp.toPx(), 8.dp.toPx()), Size(size.width - 16.dp.toPx(), size.height - 16.dp.toPx()),
+                    style = Stroke(4.dp.toPx(), cap = StrokeCap.Round)
                 )
-                Texto(
-                    when {
-                        acabou -> t("Você completou o exercício.")
-                        rodando -> t("faltam %d s", falta.roundToInt())
-                        else -> t("%d min", segundos / 60)
-                    },
-                    Letra.apoio, Color.White.copy(alpha = 0.85f)
-                )
-                if (rodando) Texto("${(fase.second - resto).roundToInt().coerceAtLeast(1)} s", Letra.numero(28f), Color.White)
-                Espaco()
-                BotaoTonal(
-                    t(if (acabou) "Repetir" else if (rodando) "Parar" else "Começar"),
-                    Modifier.fillMaxWidth(), preenchido = true
-                ) {
-                    if (rodando) rodando = false
-                    else {
-                        acabou = false
-                        salvo = false
-                        inicio = System.currentTimeMillis()
-                        agora = inicio
-                        rodando = true
-                    }
-                }
             }
+            Broto("medita", 200.dp, Modifier.graphicsLayer { scaleX = escala; scaleY = escala }, descricao = t(ex.nome))
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            if (rodando) Texto("${(fase.second - resto).roundToInt().coerceAtLeast(1)}", Letra.numero(36f), Color.White)
+            Texto(
+                when {
+                    acabou -> t("Você completou o exercício.")
+                    rodando -> t("faltam %d s", falta.roundToInt())
+                    else -> t("%d min", segundos / 60)
+                },
+                Letra.apoio, Color.White.copy(alpha = 0.86f)
+            )
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(bottom = 12.dp)) {
+            Box(
+                Modifier.widthIn(min = 220.dp).heightIn(min = 64.dp).clip(RoundedCornerShape(999.dp)).background(Color.White)
+                    .clickable {
+                        if (rodando) rodando = false
+                        else {
+                            acabou = false
+                            salvo = false
+                            inicio = System.currentTimeMillis()
+                            agora = inicio
+                            rodando = true
+                        }
+                    }.padding(horizontal = 36.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Texto(t(if (acabou) "Repetir" else if (rodando) "Parar" else "Começar"), Letra.botao.copy(peso = 800), Color(0xFF1B1B1F))
+            }
+            Texto(t("Pare se sentir tontura."), Letra.nota, Color.White.copy(alpha = 0.7f), Modifier.padding(top = 14.dp))
         }
     }
 }
